@@ -53,6 +53,8 @@ app.use((req, res, next) => {
 });
 
 const defaultAllowedOrigins = [
+  'https://docentia.lat',
+  'https://www.docentia.lat',
   'https://skull.pe',
   'https://www.skull.pe',
   'http://localhost:5173',
@@ -90,12 +92,14 @@ app.use(
       if (!origin) return callback(null, true);
 
       const isLocalhost = origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:');
+      const isDocentiaDomain = /^https:\/\/([a-zA-Z0-9-]+\.)?docentia\.lat$/.test(origin);
       const isSkullDomain = /^https:\/\/([a-zA-Z0-9-]+\.)?skull\.pe$/.test(origin);
       const isVercelDomain = /^https:\/\/([a-zA-Z0-9-]+\.)?vercel\.app$/.test(origin);
       const isRenderDomain = /^https:\/\/([a-zA-Z0-9-]+\.)?onrender\.com$/.test(origin);
 
       if (
         allowedOrigins.includes(origin) ||
+        isDocentiaDomain ||
         isSkullDomain ||
         isVercelDomain ||
         isRenderDomain ||

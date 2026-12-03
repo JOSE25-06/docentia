@@ -52,8 +52,8 @@ export class OpenRouterService {
       headers: {
         'Authorization': `Bearer ${this.apiKey}`,
         'Content-Type': 'application/json',
-        'HTTP-Referer': process.env.FRONTEND_URL || 'https://skull.pe',
-        'X-Title': 'SKULL - IA para Docentes del Peru',
+        'HTTP-Referer': (process.env.FRONTEND_URL || 'https://www.docentia.lat').split(',')[0].trim(),
+        'X-Title': 'Docentia - IA para Docentes del Peru',
       },
       body: JSON.stringify({
         model,

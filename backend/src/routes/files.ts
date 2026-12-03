@@ -297,8 +297,8 @@ async function extractMultimodalContent(
             headers: {
               Authorization: `Bearer ${openrouterKey}`,
               'Content-Type': 'application/json',
-              'HTTP-Referer': 'https://skull.pe',
-              'X-Title': 'SKULL - Inteligencia Artificial para la Formación',
+              'HTTP-Referer': (process.env.FRONTEND_URL || 'https://www.docentia.lat').split(',')[0].trim(),
+              'X-Title': 'Docentia - Inteligencia Artificial para la Formación',
             },
             body: JSON.stringify({
               model: vModel,
@@ -737,8 +737,8 @@ Genera una respuesta en formato JSON estrictamente válido con los siguientes ca
               headers: {
                 Authorization: `Bearer ${openrouterKey}`,
                 'Content-Type': 'application/json',
-                'HTTP-Referer': 'https://skull.pe',
-                'X-Title': 'SKULL - Inteligencia Artificial para la Formación',
+                'HTTP-Referer': (process.env.FRONTEND_URL || 'https://www.docentia.lat').split(',')[0].trim(),
+                'X-Title': 'Docentia - Inteligencia Artificial para la Formación',
               },
               body: JSON.stringify({
                 model: 'google/gemini-2.0-flash-001',

@@ -1794,8 +1794,8 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
               headers: {
                 'Authorization': `Bearer ${openrouterKey}`,
                 'Content-Type': 'application/json',
-                'HTTP-Referer': 'https://skull.pe',
-                'X-Title': 'SKULL',
+                'HTTP-Referer': (process.env.FRONTEND_URL || 'https://www.docentia.lat').split(',')[0].trim(),
+                'X-Title': 'Docentia',
               },
               body: JSON.stringify({
                 model: openrouterModel,

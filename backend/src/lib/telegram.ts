@@ -368,7 +368,7 @@ async function handleClaveCommand(chatId: string | number, text: string): Promis
     await db.update(users).set({ passwordHash }).where(eq(users.id, user.id));
 
     const clientName = formatClientTitle(user.name);
-    const baseUrl = (process.env.FRONTEND_URL || 'https://skull.pe').replace(/\/$/, '');
+    const baseUrl = (process.env.FRONTEND_URL || 'https://www.docentia.lat').split(',')[0].trim().replace(/\/$/, '');
     const loginUrl = `${baseUrl}/login?email=${encodeURIComponent(user.email)}`;
 
     const waText = `¡Hola ${clientName}! 👋\n\nAquí tiene sus credenciales de acceso a SKULL · Formación Pedagógica con IA:\n\n🌐 Portal de Acceso: ${loginUrl}\n📧 Usuario: ${user.email}\n🔑 Contraseña: ${newPassword}\n\n¡Bienvenido(a) a SKULL!`;

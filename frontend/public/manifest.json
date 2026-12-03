@@ -1,0 +1,20 @@
+{
+  "name": "Docentia",
+  "short_name": "Docentia",
+  "description": "Docentes especialistas con inteligencia artificial en el CNEB MINEDU",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#061126",
+  "theme_color": "#1d6cdb",
+  "orientation": "portrait-primary",
+  "lang": "es",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/docentia-icon.jpg",
+      "sizes": "any",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

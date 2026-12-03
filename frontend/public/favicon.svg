@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#0b172a"/>
+  <!-- Graduation Cap Path in Royal Blue & White -->
+  <path d="M256 128L80 208L256 288L432 208L256 128Z" fill="#1d6cdb" stroke="#ffffff" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M144 240V336C144 336 184 384 256 384C328 384 368 336 368 336V240" stroke="#ffffff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M432 208V320" stroke="#38bdf8" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="432" cy="336" r="14" fill="#38bdf8"/>
+</svg>

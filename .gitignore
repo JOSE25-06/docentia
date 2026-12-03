@@ -1,0 +1,33 @@
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+build/
+**/build/
+.env
+.env.local
+.env.development.local
+.env.test.local
+backend/.env
+frontend/.env
+*.log
+.DS_Store
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Gráficos extraídos por Docling (generados automáticamente en local)
+backend/src/knowledge/**/recursos_graficos/*.png
+backend/src/knowledge/**/recursos_graficos/*.jpg
+!backend/src/knowledge/**/recursos_graficos/.gitkeep
+
+# Documentos crudos pesados (almacenados localmente)
+backend/data/raw_documents/**/*.pdf
+backend/data/raw_documents/**/*.docx
+backend/data/raw_documents/**/*.pptx
+!backend/data/raw_documents/**/README.md
+!backend/data/raw_documents/**/.gitkeep

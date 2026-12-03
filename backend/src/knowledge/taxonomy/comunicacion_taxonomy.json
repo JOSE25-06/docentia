@@ -1,0 +1,79 @@
+{
+  "area": "comunicacion",
+  "descripcion": "Árbol Taxonómico Curricular CNEB 2026 - Área de Comunicación (Primaria y Secundaria)",
+  "enfoque": "Enfoque Comunicativo y Sociocultural",
+  "procesos_didacticos": {
+    "oralidad": ["Antes del discurso", "Durante la interacción", "Después de la comunicación oral"],
+    "lectura": ["Antes de la lectura (anticipación e hipótesis)", "Durante la lectura (inferencias, lectura compartida, subrayado)", "Después de la lectura (niveles literal, inferencial y crítico-reflexivo)"],
+    "escritura": ["Planificación (propósito, destinatario y registro)", "Textualización (primer borrador)", "Revisión (coherencia, cohesión y adecuación con rúbrica)"]
+  },
+  "nodos": [
+    {
+      "id": "com_sec_determinantes",
+      "competencia_codigo": "C03",
+      "competencia_nombre": "Escribe diversos tipos de textos en su lengua materna",
+      "capacidad": "Utiliza convenciones del lenguaje escrito de forma pertinente",
+      "grados": ["1", "2", "3", "4", "5"],
+      "ciclos": ["VI", "VII"],
+      "keywords": ["determinante", "determinantes", "articulo", "articulos", "demostrativo", "demostrativos", "posesivo", "posesivos", "numeral", "numerales", "indefinido", "indefinidos"],
+      "desempeno_precisado": "Utiliza recursos gramaticales de cohesión textual empleando determinantes (artículos definidos/indefinidos, demostrativos de cercanía/lejanía, posesivos y numerales) garantizando concordancia de género y número y evitando ambigüedades.",
+      "criterios_evaluacion": [
+        "Reconoce y clasifica los tipos de determinantes en fragmentos literarios y no literarios.",
+        "Aplica la concordancia gramatical obligatoria entre el determinante y el sustantivo núcleo.",
+        "Sustituye repeticiones léxicas innecesarias empleando determinantes demostrativos y posesivos pertinentes.",
+        "Distingue con precisión entre determinantes demostrativos/posesivos y pronombres en el análisis oracional."
+      ],
+      "evidencia_modelo": "Ficha pedagógica de 10 ejercicios contextualizados con niveles básico, intermedio y avanzado con clave de respuestas justificadas."
+    },
+    {
+      "id": "com_sec_texto_narrativo",
+      "competencia_codigo": "C02",
+      "competencia_nombre": "Lee diversos tipos de textos escritos en su lengua materna",
+      "capacidad": "Infiere e interpreta información del texto",
+      "grados": ["1", "2", "3", "4", "5"],
+      "ciclos": ["VI", "VII"],
+      "keywords": ["narrativo", "cuento", "leyenda", "mito", "novela", "relato", "cronica", "narracion"],
+      "desempeno_precisado": "Infiere e interpreta información de textos narrativos complejos deduciendo la relación de causalidad entre hechos, motivaciones de personajes, el conflicto dramático y el sentido figurado de recursos estilísticos.",
+      "criterios_evaluacion": [
+        "Identifica los elementos estructurales de la narración (planteamiento, nudo, clímax y desenlace).",
+        "Deduce los rasgos psicológicos y motivaciones de los personajes a partir de sus acciones.",
+        "Explica el significado de metáforas, símbolos y figuras retóricas presentes en la trama.",
+        "Emite una valoración crítica sobre el mensaje ético o cultural que transmite el relato."
+      ],
+      "evidencia_modelo": "Cuestionario de comprensión lectora en los 3 niveles CNEB (Literal, Inferencial y Crítico) con alternativas múltiples ordenadas."
+    },
+    {
+      "id": "com_sec_texto_argumentativo",
+      "competencia_codigo": "C02",
+      "competencia_nombre": "Lee diversos tipos de textos escritos en su lengua materna",
+      "capacidad": "Reflexiona y evalúa la forma, el contenido y contexto del texto",
+      "grados": ["3", "4", "5"],
+      "ciclos": ["VII"],
+      "keywords": ["argumentativo", "ensayo", "articulo de opinion", "tesis", "postura", "debate", "contraargumento"],
+      "desempeno_precisado": "Evalúa críticamente textos argumentativos de divulgación o coyuntura; determina la validez y consistencia de los argumentos frente a contraargumentos y contrasta la postura del autor con fuentes confiables.",
+      "criterios_evaluacion": [
+        "Deduce la tesis explícita o implícita y los argumentos de autoridad, causa-efecto o ejemplo.",
+        "Distingue hechos comprobables de opiniones subjetivas y falacias discursivas.",
+        "Evalúa la eficacia de los conectores lógicos de causa, consecuencia y contraste empleados.",
+        "Formula una postura argumentada propia sustentada en evidencias verificables."
+      ],
+      "evidencia_modelo": "Matriz de análisis crítico de argumentos con rúbrica de valoración formativa."
+    },
+    {
+      "id": "com_prim_lectoescritura",
+      "competencia_codigo": "C02",
+      "competencia_nombre": "Lee diversos tipos de textos en su lengua materna",
+      "capacidad": "Obtiene información del texto escrito",
+      "grados": ["1", "2", "3"],
+      "ciclos": ["III", "IV"],
+      "keywords": ["lectoescritura", "inicial", "primer grado", "segundo grado", "rimas", "conciencia fonologica", "letras", "silabas", "cuento infantil"],
+      "desempeno_precisado": "Identifica palabras conocidas y rimas en textos breves acompañados de ilustraciones; asocia sonidos con grafías y deduce de qué trata el texto a partir de indicios visuales.",
+      "criterios_evaluacion": [
+        "Señala palabras y frases que inician con el mismo fonema o sílaba con apoyo de ilustraciones.",
+        "Anticipa el contenido del texto a partir de la portada y las imágenes.",
+        "Responde a preguntas literales directas (¿quién?, ¿dónde?, ¿qué pasó?)."
+      ],
+      "evidencia_modelo": "Ficha lúdica ilustrada de relación imagen-palabra y coloreado guiado."
+    }
+  ]
+}

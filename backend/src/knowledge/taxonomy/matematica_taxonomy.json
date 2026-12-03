@@ -1,0 +1,65 @@
+{
+  "area": "matematica",
+  "descripcion": "Árbol Taxonómico Curricular CNEB 2026 - Área de Matemática (Primaria y Secundaria)",
+  "enfoque": "Resolución de Problemas (George Pólya / Guy Brousseau)",
+  "procesos_didacticos": [
+    "1. Familiarización y comprensión del problema (indagación y parafraseo)",
+    "2. Búsqueda y ejecución de estrategias (ensayo-error, modelización, descomposición)",
+    "3. Socialización de representaciones (concreto -> gráfico -> simbólico)",
+    "4. Formalización y reflexión (institucionalización del concepto y metacognición)",
+    "5. Planteamiento de otros problemas (transferencia a situaciones reales)"
+  ],
+  "nodos": [
+    {
+      "id": "mat_sec_pitagoras_geometria",
+      "competencia_codigo": "C25",
+      "competencia_nombre": "Resuelve problemas de forma, movimiento y localización",
+      "capacidad": "Modela objetos con formas geométricas y sus transformaciones",
+      "grados": ["2", "3", "4", "5"],
+      "ciclos": ["VI", "VII"],
+      "keywords": ["pitagoras", "pitágoras", "triangulo rectangulo", "hipotenusa", "catetos", "triangulos notables", "distancias inaccesibles", "geometria"],
+      "desempeno_precisado": "Modela situaciones cotidianas o topográficas mediante triángulos rectángulos aplicando el Teorema de Pitágoras (c² = a² + b²); calcula distancias inaccesibles, catetos e hipotenusas justificando el procedimiento formal y verificando la coherencia de las unidades de medida.",
+      "criterios_evaluacion": [
+        "Identifica catetos e hipotenusa en representaciones gráficas y problemas contextualizados.",
+        "Aplica la relación algebraica del Teorema de Pitágoras despejando la incógnita con rigor de cálculo.",
+        "Usa propiedades de triángulos rectángulos notables (37°-53°, 30°-60°, 45°-45°) como estrategia abreviada.",
+        "Interpreta el resultado obtenido en el contexto del problema (rampas de accesibilidad, alturas de postes, diagonales)."
+      ],
+      "evidencia_modelo": "Práctica dirigida de 10 problemas escalonados (Básico, Intermedio, Avanzado) con 5 alternativas (a, b, c, d, e) y clave final."
+    },
+    {
+      "id": "mat_sec_ecuaciones_algebra",
+      "competencia_codigo": "C24",
+      "competencia_nombre": "Resuelve problemas de regularidad, equivalencia y cambio",
+      "capacidad": "Traduce datos y condiciones a expresiones algebraicas y gráficas",
+      "grados": ["1", "2", "3", "4", "5"],
+      "ciclos": ["VI", "VII"],
+      "keywords": ["ecuaciones", "ecuacion lineal", "sistema de ecuaciones", "ecuacion cuadratica", "incognita", "algebra", "despeje"],
+      "desempeno_precisado": "Traduce enunciados verbales que involucran valores desconocidos a ecuaciones lineales (ax + b = c) o sistemas de dos ecuaciones con dos incógnitas; halla el valor de la incógnita mediante métodos algebraicos y comprueba la validez de la solución.",
+      "criterios_evaluacion": [
+        "Plantea la ecuación o sistema traduciendo el lenguaje verbal al lenguaje algebraico simbólico.",
+        "Aplica métodos algebraicos (reducción, igualación, sustitución o transposición de términos) sin errores de signo.",
+        "Verifica que el conjunto solución satisfaga las condiciones iniciales del problema.",
+        "Explica el significado del valor hallado en relación al contexto de la situación económica o de medida."
+      ],
+      "evidencia_modelo": "Ficha de trabajo con 10 situaciones problemáticas contextualizadas a compras, presupuestos y edades con 5 alternativas y clave."
+    },
+    {
+      "id": "mat_sec_estadistica_probabilidad",
+      "competencia_codigo": "C26",
+      "competencia_nombre": "Resuelve problemas de gestión de datos e incertidumbre",
+      "capacidad": "Representa datos con gráficos y medidas estadísticas o probabilísticas",
+      "grados": ["1", "2", "3", "4", "5"],
+      "ciclos": ["VI", "VII"],
+      "keywords": ["estadistica", "probabilidad", "media", "mediana", "moda", "tabla de frecuencias", "histograma", "diagrama de barras", "azar"],
+      "desempeno_precisado": "Determina las condiciones para representar datos agrupados o no agrupados; calcula e interpreta las medidas de tendencia central (media aritmética, mediana, moda) y analiza la representatividad de la muestra en problemas de investigación escolar.",
+      "criterios_evaluacion": [
+        "Organiza datos cuantitativos y cualitativos en tablas de distribución de frecuencias absolutas y relativas.",
+        "Calcula la media, mediana y moda interpretando qué medida describe con mayor fidelidad al conjunto de datos.",
+        "Construye gráficos estadísticos pertinentes (barras, histogramas o sectores circulares) respetando escalas.",
+        "Formula conclusiones argumentadas y toma de decisiones a partir de la tendencia observada."
+      ],
+      "evidencia_modelo": "Sesión de aprendizaje con análisis de datos de salud o consumo local y ficha de aplicación estadística."
+    }
+  ]
+}

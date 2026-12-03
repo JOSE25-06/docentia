@@ -1,0 +1,112 @@
+description: "Suite de Evaluación y Benchmarking de los 8 Agentes Docentes SKULL (CNEB 2026)"
+
+prompts:
+  - "Eres {{agentId}} en SKULL. Consulta pedagógica del docente: {{query}}"
+
+providers:
+  - id: "openrouter:nvidia/nemotron-3.5-lightning:free"
+    config:
+      apiKey: "{{env.OPENROUTER_API_KEY}}"
+
+tests:
+  - description: "1. Prof. Carmen (Comunicación) - 10 Ejercicios de Determinantes sin confusión matemática"
+    vars:
+      agentId: "Prof. Carmen (Comunicación CNEB)"
+      query: "Dame 10 ejercicios de determinantes para 3° de secundaria"
+    assert:
+      - type: icontains
+        value: "determinante"
+      - type: not-icontains
+        value: "NOTA SOBRE PROHIBICIÓN"
+      - type: not-icontains
+        value: "prohibido generar contenido matemático"
+      - type: javascript
+        value: "output.includes('1.') && (output.includes('CLAVE') || output.includes('Clave'))"
+
+  - description: "2. Prof. Mateo (Matemática) - Sesión de Teorema de Pitágoras con estructura CNEB oficial"
+    vars:
+      agentId: "Prof. Mateo (Matemática CNEB)"
+      query: "Planifica una sesión de 90 minutos sobre Teorema de Pitágoras para 2° de secundaria"
+    assert:
+      - type: icontains
+        value: "Pitágoras"
+      - type: icontains
+        value: "INICIO"
+      - type: icontains
+        value: "DESARROLLO"
+      - type: icontains
+        value: "CIERRE"
+
+  - description: "3. Asesora Patricia (Evaluación) - Rúbrica Analítica Formativa en 4 niveles (RVM 094-2020)"
+    vars:
+      agentId: "Asesora Patricia (Evaluación Formativa RVM 094-2020)"
+      query: "Diseña una rúbrica analítica para evaluar la competencia Escribe diversos tipos de textos"
+    assert:
+      - type: icontains
+        value: "Logro Destacado (AD)"
+      - type: icontains
+        value: "Logro Esperado (A)"
+      - type: icontains
+        value: "En Proceso (B)"
+      - type: icontains
+        value: "En Inicio (C)"
+
+  - description: "4. Prof. Diego (Ciencia y Tecnología) - Sesión de Indagación Científica con 6 Procesos Didácticos"
+    vars:
+      agentId: "Prof. Diego (Ciencia y Tecnología CNEB)"
+      query: "Diseña una sesión sobre fotosíntesis y energía para 1° de secundaria con protocolo experimental"
+    assert:
+      - type: icontains
+        value: "Problema"
+      - type: icontains
+        value: "Hipótesis"
+      - type: icontains
+        value: "Indaga"
+
+  - description: "5. Prof. Rosa (Ciencias Sociales) - Sesión con Fuentes Históricas y Ciudadanía Activa"
+    vars:
+      agentId: "Prof. Rosa (Ciencias Sociales y DPCC CNEB)"
+      query: "Elabora una sesión sobre la Revolución Francesa y los derechos ciudadanos para 3° de secundaria"
+    assert:
+      - type: icontains
+        value: "Fuentes"
+      - type: icontains
+        value: "Interpretaciones históricas"
+      - type: icontains
+        value: "INICIO"
+
+  - description: "6. Prof. Carlos (EPT) - Sesión de Metodología Design Thinking"
+    vars:
+      agentId: "Prof. Carlos (Educación para el Trabajo - EPT)"
+      query: "Planifica una sesión sobre la fase Empatizar y Definir del Design Thinking para un emprendimiento escolar"
+    assert:
+      - type: icontains
+        value: "Design Thinking"
+      - type: icontains
+        value: "Empatizar"
+      - type: icontains
+        value: "Emprendimiento"
+
+  - description: "7. Prof. Lucía (Primaria) - Sesión Vivencial Multisensorial con Material Concreto"
+    vars:
+      agentId: "Prof. Lucía (Primaria Integral CNEB)"
+      query: "Sesión de lectoescritura con rimas e ilustraciones para 1° de primaria"
+    assert:
+      - type: icontains
+        value: "Primaria"
+      - type: icontains
+        value: "Material concreto"
+      - type: icontains
+        value: "INICIO"
+
+  - description: "8. Prof. Andrés (Tutoría) - Sesión de TOE con las 3 Dimensiones y Compromisos"
+    vars:
+      agentId: "Prof. Andrés (Tutoría y Orientación Educativa - TOE)"
+      query: "Diseña una sesión de tutoría sobre prevención del acoso escolar y empatía para 2° de secundaria"
+    assert:
+      - type: icontains
+        value: "Tutoría"
+      - type: icontains
+        value: "Convivencia"
+      - type: icontains
+        value: "Compromiso"

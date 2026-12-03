@@ -34,7 +34,7 @@ export function startKeepAlive() {
     process.env.RENDER_EXTERNAL_URL ||
     process.env.BACKEND_URL ||
     process.env.SERVER_URL ||
-    'https://skull-backend-f1sv.onrender.com';
+    'https://docentia-24no.onrender.com';
 
   const healthUrl = `${targetUrl.replace(/\/$/, '')}/health`;
 

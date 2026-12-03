@@ -5,9 +5,9 @@ const isLocalOrigin =
 const envApiUrl = import.meta.env.VITE_API_URL
 
 const rawApiUrl =
-  isLocalOrigin && (!envApiUrl || envApiUrl.includes('skull-backend-f1sv.onrender.com'))
+  isLocalOrigin && (!envApiUrl || envApiUrl.includes('docentia-24no.onrender.com'))
     ? `http://${window.location.hostname}:3001`
-    : envApiUrl || 'https://skull-backend-f1sv.onrender.com'
+    : envApiUrl || 'https://docentia-24no.onrender.com'
 
 export const API_URL = rawApiUrl.replace(/\/+$/, '')
 

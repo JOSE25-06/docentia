@@ -188,7 +188,7 @@ webhooksRouter.post('/hotmart', async (req, res) => {
       invalidateUserSubscriptionCache(user.id);
 
       // Despachar correo electrónico con credenciales o confirmación
-      const baseUrl = (process.env.FRONTEND_URL || 'https://skull.pe').replace(/\/$/, '');
+      const baseUrl = (process.env.FRONTEND_URL || 'https://www.docentia.lat').split(',')[0].trim().replace(/\/$/, '');
       const loginUrl = `${baseUrl}/login?email=${encodeURIComponent(email)}`;
       try {
         if (isNewUser) {
@@ -470,7 +470,7 @@ webhooksRouter.post('/mercadopago', async (req, res) => {
       // currentPeriodStart inicia el nuevo ciclo contable preservando auditoría histórica
       invalidateUserSubscriptionCache(user.id);
 
-      const baseUrl = (process.env.FRONTEND_URL || 'https://skull.pe').replace(/\/$/, '');
+      const baseUrl = (process.env.FRONTEND_URL || 'https://www.docentia.lat').split(',')[0].trim().replace(/\/$/, '');
       const loginUrl = `${baseUrl}/login?email=${encodeURIComponent(email)}`;
       try {
         if (isNewUser) {

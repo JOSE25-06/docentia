@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion } from 'framer-motion'
 import {
   ArrowRight,
   BookOpen,
@@ -12,11 +12,9 @@ import {
   FlaskConical,
   Globe2,
   GraduationCap,
-  KeyRound,
   Lock,
   Mail,
   Palette,
-  X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -174,9 +172,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [demoLoading, setDemoLoading] = useState(false)
   const [error, setError] = useState('')
-  const [recoveryOpen, setRecoveryOpen] = useState(false)
 
   const { login } = useAuth()
   const navigate = useNavigate()
@@ -200,26 +196,6 @@ export default function Login() {
       toast.error(msg)
     } finally {
       setLoading(false)
-    }
-  }
-
-  const handleDemoAccess = async () => {
-    setError('')
-    setDemoLoading(true)
-    try {
-      const res = await api.auth.demoLogin()
-      login(res.token, res.user)
-      toast.success('¡Bienvenido al Modo Exploración de Docentia!')
-      navigate('/dashboard')
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'No se pudo iniciar el modo de exploración en este momento.'
-      setError(msg)
-      toast.error(msg)
-    } finally {
-      setDemoLoading(false)
     }
   }
 
@@ -412,45 +388,7 @@ export default function Login() {
                   </>
                 )}
               </button>
-
-              {/* Direct Exploration / Demo Access Button */}
-              <button
-                type="button"
-                disabled={demoLoading || loading}
-                onClick={handleDemoAccess}
-                className="relative group/btn w-full min-h-[42px] py-2 px-4 rounded-xl text-xs font-bold bg-[#EFF6FF] hover:bg-blue-100/90 text-[#1D4ED8] active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer border border-blue-200 disabled:opacity-50 text-center"
-              >
-                {demoLoading && (
-                  <div className="w-4 h-4 border-2 border-[#1D4ED8]/30 border-t-[#1D4ED8] rounded-full animate-spin flex-shrink-0" />
-                )}
-                <span>
-                  {demoLoading
-                    ? 'Iniciando entorno...'
-                    : 'Acceso Directo (Modo Exploración)'}
-                </span>
-                {!demoLoading && (
-                  <ArrowRight size={13} className="text-[#1D4ED8] group-hover/btn:translate-x-0.5 transition-transform flex-shrink-0" />
-                )}
-              </button>
             </form>
-
-            {/* Password change / recovery link */}
-            <div className="mt-5 text-center text-xs text-slate-500">
-              <span>¿Deseas cambiar tu contraseña? </span>
-              <button
-                type="button"
-                onClick={() => setRecoveryOpen(true)}
-                className="text-[#1D4ED8] hover:text-[#1E40AF] font-semibold hover:underline cursor-pointer transition-colors"
-              >
-                Actualizar aquí
-              </button>
-            </div>
-
-            {/* Educational Standard Strip */}
-            <div className="mt-5 pt-4 border-t border-slate-100 w-full flex items-center justify-center gap-2 text-[11px] font-semibold text-slate-500">
-              <BookOpen size={13} className="text-[#1D4ED8]" />
-              <span>Alineado al CNEB y RVM 094-2020 MINEDU</span>
-            </div>
           </div>
 
           {/* Footer */}
@@ -459,82 +397,6 @@ export default function Login() {
           </div>
         </motion.div>
       </div>
-
-      {/* Modal informativo para cambio / recuperación de contraseña */}
-      <AnimatePresence>
-        {recoveryOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setRecoveryOpen(false)}
-            className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-3xl bg-white border border-slate-200 p-7 shadow-2xl text-[#0F172A] space-y-5"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] border border-blue-200 flex items-center justify-center text-[#1D4ED8]">
-                    <KeyRound size={17} />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-[#071739]">
-                      Actualización de Credenciales
-                    </h3>
-                    <p className="text-[11px] text-slate-500">
-                      Soporte institucional Docentia
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setRecoveryOpen(false)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Por seguridad de tus sesiones y rúbricas académicas, las claves institucionales se gestionan junto a tu coordinación académica o soporte directo de Docentia.
-              </p>
-
-              <div className="rounded-xl bg-[#EFF6FF] border border-blue-200/80 p-3.5 text-xs space-y-1.5 text-slate-700">
-                <p className="font-bold text-[#071739]">¿Deseas explorar la plataforma ahora?</p>
-                <p className="text-[11px] text-slate-600">
-                  Usa el botón <strong className="text-[#1D4ED8]">Acceso Directo (Modo Exploración)</strong> para probar todas las áreas curriculares CNEB sin esperar activación.
-                </p>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setRecoveryOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 cursor-pointer"
-                >
-                  Cerrar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRecoveryOpen(false)
-                    handleDemoAccess()
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cursor-pointer flex items-center gap-1.5 shadow-sm"
-                >
-                  <span>Entrar al Modo Exploración</span>
-                  <ArrowRight size={13} />
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   )
 }

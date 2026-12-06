@@ -30,6 +30,9 @@ import {
   SectionType,
   ShadingType,
   ImageRun,
+  TableLayoutType,
+  TabStopType,
+  VerticalAlignTable,
 } from 'docx'
 import { jsPDF } from 'jspdf'
 import { resolveAssetUrl } from './api'
@@ -184,23 +187,30 @@ function stripInlineEmphasisUnderscores(text: string): string {
 }
 
 function computePedagogicalTableRatios(numCols: number, headers: string[], rows: string[][]): number[] {
-  if (numCols === 2) return [0.34, 0.66]
+  if (numCols === 2) {
+    const h0 = (headers[0] || '').trim()
+    if (/^(?:N°|#|HORA|TIEMPO|MIN)$/i.test(h0)) return [0.18, 0.82]
+    return [0.32, 0.68]
+  }
   if (numCols === 3) {
     const hasEnfoque = headers.some(h => /ENFOQUE|VALOR/i.test(h))
-    return hasEnfoque ? [0.30, 0.28, 0.42] : [1 / 3, 1 / 3, 1 / 3]
+    if (hasEnfoque) return [0.28, 0.28, 0.44]
+    if (/MOMENTO|SECUENCIA|FASE/i.test(headers[0] || '')) return [0.17, 0.57, 0.26]
+    if (/TIEMPO|MIN|DURACI[OÓ]N/i.test(headers[2] || '')) return [0.24, 0.61, 0.15]
+    return [0.28, 0.36, 0.36]
   }
   if (numCols === 4) {
     const hasMomento = headers.some(h => /MOMENTO|SECUENCIA/i.test(h))
-    if (hasMomento) return [0.16, 0.50, 0.22, 0.12]
+    if (hasMomento) return [0.16, 0.48, 0.23, 0.13]
     const is4ColKeyValue =
       rows.length > 0 &&
       rows.some(r => r.length === 4 && r[0].trim().length > 0 && r[0].trim().length <= 30 && r[2].trim().length > 0 && r[2].trim().length <= 30) &&
       rows.every(r => r.length !== 4 || (r[0].trim().length <= 34 && r[2].trim().length <= 34))
     if (is4ColKeyValue) return [0.18, 0.32, 0.18, 0.32]
-    return [0.25, 0.25, 0.25, 0.25]
+    return [0.22, 0.26, 0.28, 0.24]
   }
-  if (numCols === 5) return [0.19, 0.21, 0.23, 0.23, 0.14]
-  if (numCols === 6) return [0.16, 0.16, 0.22, 0.20, 0.14, 0.12]
+  if (numCols === 5) return [0.18, 0.20, 0.22, 0.21, 0.19]
+  if (numCols === 6) return [0.15, 0.16, 0.21, 0.18, 0.15, 0.15]
   return Array(numCols).fill(1 / numCols)
 }
 
@@ -396,27 +406,17 @@ export function stripAllMarkdown(raw: string): string {
 }
 
 // ─── PARSER INLINE MARKDOWN → DOCX TextRuns ───────────────────────────────────
-export function parseInlineMarkdownToDocx(
-  rawText: string,
-  baseStyle: { font?: string; size?: number; bold?: boolean; italics?: boolean } = {}
-): TextRun[] {
-  const font = baseStyle.font || 'Arial'
-  const size = baseStyle.size || 24 // 24 half-points = 12pt
+export interface StyledTextPart {
+  text: string
+  bold: boolean
+  italics: boolean
+}
 
-  if (!rawText) return [new TextRun({ text: '', font, size })]
-
-  // Sanitizar LaTeX, HTML residual, barras invertidas y artefactos (<br>, <b>, etc.)
-  const cleanInput = stripResidualHtmlTags(formatMathForPlainExport(rawText, 'docx'), ' ')
-    .replace(/(?:\\_){2,}/g, '____________________')
-    .replace(/\\{2,}/g, '____________________')
-    .replace(/\/{4,}/g, '____________________')
-    .replace(/([a-eA-E]\)\s*)\\+\s*/g, '$1_____ ')
-    .replace(/\\+/g, '')
-    .replace(/\(marca\s+con\s*[✓✔☑✅xX]?\s*\)/gi, '(marca con un check ✓)')
-    .replace(/\(marca\s+con\s*[:\s]*\)/gi, '(marca con un check ✓):')
-    .replace(/marca\s+con\s+[✓✔☑✅]/gi, 'marca con un check ✓')
-
-  const parts: Array<{ text: string; bold: boolean; italics: boolean }> = []
+function tokenizeInlineMarkdown(
+  cleanInput: string,
+  baseStyle: { bold?: boolean; italics?: boolean } = {}
+): StyledTextPart[] {
+  const parts: StyledTextPart[] = []
   // Protege subíndices (A_x) y espacios en blanco (______) contra falsos pares de cursiva
   const regex =
     /(\*{3}[^*]+\*{3}|(?<![\w\\])_{3}(?!_|\s)[^_\n]*?(?<!\s|\\)_{3}(?!\w)|\*{2}[^*]+\*{2}|(?<![\w\\])_{2}(?!_|\s)[^_\n]*?(?<!\s|\\)_{2}(?!\w)|\*[^*]+\*|(?<![\w\\])_(?!_|\s)[^_\n]*?(?<!\s|\\)_(?!\w))/g
@@ -464,8 +464,191 @@ export function parseInlineMarkdownToDocx(
 
   if (parts.length === 0) {
     const fallbackClean = cleanInput.replace(/[*`#]/g, '')
-    return [new TextRun({ text: fallbackClean, font, size, bold: baseStyle.bold, italics: baseStyle.italics })]
+    return [{ text: fallbackClean, bold: baseStyle.bold || false, italics: baseStyle.italics || false }]
   }
+
+  return parts.filter((p) => p.text.length > 0)
+}
+
+function wrapStyledPdfText(
+  pdf: jsPDF,
+  rawText: string,
+  maxWidthMm: number,
+  fontSizePt: number,
+  baseStyle: { bold?: boolean; italics?: boolean } = {}
+): StyledTextPart[][] {
+  if (!rawText) return [[{ text: '', bold: baseStyle.bold || false, italics: baseStyle.italics || false }]]
+  const safeMaxW = Math.max(8, maxWidthMm)
+  const paragraphs = stripResidualHtmlTags(formatMathForPlainExport(rawText, 'pdf'), '\n').split(/\r?\n/)
+  const visualLines: StyledTextPart[][] = []
+
+  const getFontStyleName = (b: boolean, i: boolean): string =>
+    b && i ? 'bolditalic' : b ? 'bold' : i ? 'italic' : 'normal'
+
+  const measureSeg = (text: string, b: boolean, i: boolean): number => {
+    pdf.setFont('helvetica', getFontStyleName(b, i))
+    pdf.setFontSize(fontSizePt)
+    return pdf.getTextWidth(text)
+  }
+
+  for (const para of paragraphs) {
+    if (!para.trim()) continue
+    const styledParts = tokenizeInlineMarkdown(para, baseStyle)
+      .map((p) => ({
+        text: sanitizeForPdfTextNoStarStrip(p.text),
+        bold: p.bold,
+        italics: p.italics,
+      }))
+      .filter((p) => p.text.length > 0)
+
+    if (styledParts.length === 0) continue
+
+    // Tokenizar en palabras y espacios manteniendo estilos
+    const tokens: StyledTextPart[] = []
+    for (const part of styledParts) {
+      const pieces = part.text.split(/(\s+)/)
+      for (const piece of pieces) {
+        if (piece) tokens.push({ text: piece, bold: part.bold, italics: part.italics })
+      }
+    }
+
+    let currentLine: StyledTextPart[] = []
+    let currentLineW = 0
+
+    const pushLine = () => {
+      // Recortar espacio al final de la línea visual
+      while (currentLine.length > 0 && /^\s+$/.test(currentLine[currentLine.length - 1].text)) {
+        currentLine.pop()
+      }
+      if (currentLine.length > 0) {
+        // Fusionar segmentos adyacentes con mismo estilo
+        const merged: StyledTextPart[] = []
+        for (const seg of currentLine) {
+          const prev = merged[merged.length - 1]
+          if (prev && prev.bold === seg.bold && prev.italics === seg.italics) {
+            prev.text += seg.text
+          } else {
+            merged.push({ ...seg })
+          }
+        }
+        visualLines.push(merged)
+      }
+      currentLine = []
+      currentLineW = 0
+    }
+
+    for (const tok of tokens) {
+      const isSpace = /^\s+$/.test(tok.text)
+      if (isSpace && currentLine.length === 0) continue
+
+      const tokW = measureSeg(tok.text, tok.bold, tok.italics)
+      if (!isSpace && tokW > safeMaxW) {
+        // Palabra suelta más ancha que la columna: partir limpiamente con jsPDF
+        if (currentLine.length > 0) pushLine()
+        pdf.setFont('helvetica', getFontStyleName(tok.bold, tok.italics))
+        pdf.setFontSize(fontSizePt)
+        const broken = pdf.splitTextToSize(tok.text, safeMaxW)
+        broken.forEach((bLine: string, idx: number) => {
+          currentLine.push({ text: bLine, bold: tok.bold, italics: tok.italics })
+          currentLineW = measureSeg(bLine, tok.bold, tok.italics)
+          if (idx < broken.length - 1) pushLine()
+        })
+        continue
+      }
+
+      if (currentLineW + tokW > safeMaxW && currentLine.length > 0) {
+        pushLine()
+        if (isSpace) continue
+      }
+
+      currentLine.push(tok)
+      currentLineW += tokW
+    }
+
+    if (currentLine.length > 0) pushLine()
+  }
+
+  return visualLines.length > 0
+    ? visualLines
+    : [[{ text: '', bold: baseStyle.bold || false, italics: baseStyle.italics || false }]]
+}
+
+function drawPdfStyledLine(
+  pdf: jsPDF,
+  segments: StyledTextPart[],
+  startX: number,
+  y: number,
+  fontSizePt: number
+): void {
+  let curX = startX
+  for (const seg of segments) {
+    const style = seg.bold && seg.italics ? 'bolditalic' : seg.bold ? 'bold' : seg.italics ? 'italic' : 'normal'
+    pdf.setFont('helvetica', style)
+    pdf.setFontSize(fontSizePt)
+    pdf.text(seg.text, curX, y)
+    curX += pdf.getTextWidth(seg.text)
+  }
+}
+
+function computePdfTableHeaderLayout(
+  pdf: jsPDF,
+  headers: string[],
+  colWidths: number[],
+  numCols: number
+): { fontSizePt: number; linesPerCol: string[][]; lineHeightMm: number } {
+  const startPt = numCols >= 6 ? 7.8 : numCols === 5 ? 8.2 : 8.8
+  let fontSizePt = startPt
+
+  const cleanHeaders = headers.map((h) => sanitizeForPdfText(cleanHeading(h)).toUpperCase())
+  while (fontSizePt > 6.8) {
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(fontSizePt)
+    let anyWordSplit = false
+    for (let i = 0; i < cleanHeaders.length; i++) {
+      const avail = Math.max(8, (colWidths[i] || colWidths[0]) - 3.6)
+      const words = cleanHeaders[i].split(/\s+/).filter(Boolean)
+      for (const w of words) {
+        if (pdf.getTextWidth(w) > avail) {
+          anyWordSplit = true
+          break
+        }
+      }
+      if (anyWordSplit) break
+    }
+    if (!anyWordSplit) break
+    fontSizePt = Number((fontSizePt - 0.4).toFixed(1))
+  }
+
+  pdf.setFont('helvetica', 'bold')
+  pdf.setFontSize(fontSizePt)
+  const linesPerCol = cleanHeaders.map((h, i) =>
+    pdf.splitTextToSize(h, Math.max(8, (colWidths[i] || colWidths[0]) - 3.6))
+  )
+  const lineHeightMm = fontSizePt <= 7.6 ? 3.3 : 3.6
+  return { fontSizePt, linesPerCol, lineHeightMm }
+}
+
+function parseInlineMarkdownToDocx(
+  rawText: string,
+  baseStyle: { font?: string; size?: number; bold?: boolean; italics?: boolean } = {}
+): TextRun[] {
+  const font = baseStyle.font || 'Arial'
+  const size = baseStyle.size || 24 // 24 half-points = 12pt
+
+  if (!rawText) return [new TextRun({ text: '', font, size })]
+
+  // Sanitizar LaTeX, HTML residual, barras invertidas y artefactos (<br>, <b>, etc.)
+  const cleanInput = stripResidualHtmlTags(formatMathForPlainExport(rawText, 'docx'), ' ')
+    .replace(/(?:\\_){2,}/g, '____________________')
+    .replace(/\\{2,}/g, '____________________')
+    .replace(/\/{4,}/g, '____________________')
+    .replace(/([a-eA-E]\)\s*)\\+\s*/g, '$1_____ ')
+    .replace(/\\+/g, '')
+    .replace(/\(marca\s+con\s*[✓✔☑✅xX]?\s*\)/gi, '(marca con un check ✓)')
+    .replace(/\(marca\s+con\s*[:\s]*\)/gi, '(marca con un check ✓):')
+    .replace(/marca\s+con\s+[✓✔☑✅]/gi, 'marca con un check ✓')
+
+  const parts = tokenizeInlineMarkdown(cleanInput, baseStyle)
 
   return parts
     .filter((p) => p.text)
@@ -480,6 +663,7 @@ export function parseInlineMarkdownToHtml(rawText: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/__BR_TAG__/g, '<br/>')
+    .replace(/\r?\n/g, '<br/>')
   s = s.replace(/\*{3}([^*]+)\*{3}/g, '<strong><em>$1</em></strong>')
   s = s.replace(/(?<![\w\\])_{3}(?!_|\s)([^_\n]*?)(?<!\s|\\)_{3}(?!\w)/g, '<strong><em>$1</em></strong>')
   s = s.replace(/\*{2}([^*]+)\*{2}/g, '<strong>$1</strong>')
@@ -519,7 +703,7 @@ export function sanitizeTerminalBoxChars(raw: string): string {
 }
 
 // ─── LIMPIEZA ESTRICTA PARA RENDERIZADO PDF (jsPDF WINANSI COMPLIANT) ─────────
-export function sanitizeForPdfText(text: string): string {
+function sanitizeForPdfTextBase(text: string, stripMarkdownStars: boolean, doTrim: boolean): string {
   if (!text) return ''
   const normalized = text
     .normalize('NFC')
@@ -529,7 +713,7 @@ export function sanitizeForPdfText(text: string): string {
     // Letras matemáticas estilizadas Unicode (Plano Suplementario U+1D400-U+1D7FF) -> ASCII
     .replace(/[\u{1D400}-\u{1D7FF}]/gu, (ch) => ch.normalize('NFKC'))
 
-  return formatMathForPlainExport(normalized, 'pdf')
+  let s = formatMathForPlainExport(normalized, 'pdf')
     // Convertir comandos LaTeX residuales si llegaron sin delimitadores $...$
     .replace(/\\vec\{([^{}]+)\}/g, 'vec($1)')
     .replace(/\\hat\{([^{}]+)\}/g, '$1')
@@ -612,11 +796,16 @@ export function sanitizeForPdfText(text: string): string {
     .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '')
     .replace(/[\u2300-\u23FF\u2600-\u27BF]/g, '')
     .replace(/[\u2500-\u257F\u2580-\u25FF]/g, '')
-    // Eliminar asteriscos de negritas y cursivas en PDF (**Texto:** -> Texto:, *Nota:* -> Nota:)
-    .replace(/\*{3}([^*]+)\*{3}/g, '$1')
-    .replace(/\*{2}([^*]+)\*{2}/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1')
-    .replace(/\*+/g, '')
+
+  if (stripMarkdownStars) {
+    s = s
+      .replace(/\*{3}([^*]+)\*{3}/g, '$1')
+      .replace(/\*{2}([^*]+)\*{2}/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/\*+/g, '')
+  }
+
+  s = s
     // Limpieza segura de guiones sueltos por emojis eliminados sin borrar signos negativos como (-4, -3)
     .replace(/\(\s+-\s+(?![\dA-Za-z(])/g, '(')
     .replace(/,\s+-\s+(?![\dA-Za-z(])/g, ', ')
@@ -625,9 +814,42 @@ export function sanitizeForPdfText(text: string): string {
     // Barrera final estricta WinAnsi: evita que jsPDF cambie a UTF-16BE (\x00 por carácter) y rompa anchos/bordes
     .replace(/[^\t\n\r\x20-\x7E\xA1-\xAC\xAE-\xFF\u2022]/g, ' ')
     .replace(/[ \t]{2,}/g, ' ')
-    .trim()
 
-  return stripInlineEmphasisUnderscores(normalized)
+  if (doTrim) s = s.trim()
+  return stripInlineEmphasisUnderscores(s)
+}
+
+export function sanitizeForPdfText(text: string): string {
+  return sanitizeForPdfTextBase(text, true, true)
+}
+
+function sanitizeForPdfTextNoStarStrip(text: string): string {
+  return sanitizeForPdfTextBase(text, false, false).replace(/[*`#]/g, '')
+}
+
+function preserveMarkdownCellText(text: string): string {
+  if (!text) return ''
+  return stripResidualHtmlTags(text, '\n')
+    .replace(/(?:\\_){2,}/g, '____________________')
+    .replace(/\\{2,}/g, '____________________')
+    .replace(/\/{4,}/g, '____________________')
+    .replace(/([a-eA-E]\)\s*)\\+\s*/g, '$1_____ ')
+    .replace(/\\+/g, '')
+    .replace(/\(marca\s+con\s*[✓✔☑✅xX]?\s*\)/gi, '(marca con un check ✓)')
+    .replace(/\(marca\s+con\s*[:\s]*\)/gi, '(marca con un check ✓):')
+    .replace(/marca\s+con\s+[✓✔☑✅]/gi, 'marca con un check ✓')
+    .replace(/[→➔➜➡]/g, ' -> ')
+    .replace(/[←⬅]/g, ' <- ')
+    .replace(/[↔]/g, ' <-> ')
+    .replace(/[–—]/g, '-')
+    .replace(/[“”«»]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/\p{Extended_Pictographic}/gu, '')
+    .replace(TERMINAL_DECOR_SYMBOLS_REGEX, '')
+    .replace(/[\u4E00-\u9FFF\u3400-\u4DBF]/g, '')
+    .replace(/(?:```chart\b|\bchart\s*\{)[\s\S]*?\}\s*(?:```)?/gi, '')
+    .replace(/\{\s*"type"\s*:\s*"(?:line|bar|pie)"[\s\S]*?\}/gi, '')
+    .trim()
 }
 
 // ─── LIMPIA TEXTO DE CELDAS DE TABLAS (conserva viñetas y formato) ─────────────
@@ -1797,7 +2019,11 @@ export function parseDocumentBlocks(content: string): DocBlock[] {
             buf += ch
           }
           rawCells.push(buf)
-          return rawCells.map(cell => cleanCellText(cell.trim()))
+          const parsed = rawCells.map(cell => preserveMarkdownCellText(cell.trim()))
+          while (parsed.length > 1 && parsed[parsed.length - 1] === '') {
+            parsed.pop()
+          }
+          return parsed
         }
 
         if (tableLines.length >= 2) {
@@ -1812,7 +2038,7 @@ export function parseDocumentBlocks(content: string): DocBlock[] {
             headers = firstCells
             dataLines = tableLines.slice(2)
           } else {
-            if (firstCells.some(h => /^(CONCEPTO|MONTO|DATO|DETALLE|N°|ITEM|DESCRIPCI[OÓ]N|COMPETENCIA|CAPACIDAD|DESEMPE[ÑN]O|CRITERIO|EVIDENCIA|INSTRUMENTO|ENFOQUE|MOMENTO|PROCESO|ACTIVIDAD|RECURSO|TIEMPO|NIVEL|ÁREA|GRADO|VALOR|ACTITUD)/i.test(h))) {
+            if (firstCells.some(h => /^(CONCEPTO|MONTO|DATO|DETALLE|N°|ITEM|DESCRIPCI[OÓ]N|COMPETENCIA|CAPACIDAD|DESEMPE[ÑN]O|CRITERIO|EVIDENCIA|INSTRUMENTO|ENFOQUE|MOMENTO|PROCESO|ACTIVIDAD|RECURSO|TIEMPO|NIVEL|ÁREA|GRADO|VALOR|ACTITUD)/i.test(cleanHeading(h)))) {
               headers = firstCells
               dataLines = tableLines.slice(1)
             } else {
@@ -1821,12 +2047,23 @@ export function parseDocumentBlocks(content: string): DocBlock[] {
             }
           }
 
-          const rawRows = dataLines
+          const rawParsedRows = dataLines
             .filter(l => !(/^\|?[\s\-:|]+\|?$/.test(l.trim()) && l.includes('-')))
             .map(parseCells)
             .filter(r => r.some(c => c.length > 0))
 
-          const maxCols = Math.max(headers.length, ...rawRows.map(r => r.length), 1)
+          // Si hay encabezados definidos (>=2 cols), absorber celdas sobrantes ocasionales en la última columna para evitar columnas fantasma
+          const rawRows = headers.length >= 2
+            ? rawParsedRows.map(r => {
+                if (r.length <= headers.length) return r
+                const extra = r.slice(headers.length - 1).filter(Boolean).join(' · ')
+                return [...r.slice(0, headers.length - 1), extra]
+              })
+            : rawParsedRows
+
+          const maxCols = headers.length >= 2
+            ? headers.length
+            : Math.max(headers.length, ...rawRows.map(r => r.length), 1)
           const paddedHeaders = headers.length > 0
             ? [...headers, ...Array(Math.max(0, maxCols - headers.length)).fill('')]
             : []
@@ -2782,10 +3019,10 @@ export function getActiveEducationalLetterhead(
 
     const effectiveTeacher = lhTeacher || teacher
 
-    if (rawClassrooms) {
+    if (rawClassrooms && rawActiveId !== '__GENERAL__') {
       const list = JSON.parse(rawClassrooms)
       if (Array.isArray(list) && list.length > 0) {
-        const active = list.find((c: any) => c && c.id === rawActiveId) || list[0]
+        const active = list.find((c: any) => c && c.id === rawActiveId) || (!rawActiveId ? list[0] : null)
         if (active) {
           const effectiveSchool = active.schoolName || userSchool || lhSchool || 'Institución Educativa'
           return {
@@ -3374,27 +3611,62 @@ export function synthesizeDiagramSvg(diagramDesc: string, statementContext = '')
   return null
 }
 
-function buildWordPageFooter(schoolLabel?: string): Footer {
+function buildWordPageFooter(schoolLabel?: string, printableWidthDxa = 9071): Footer {
+  const cleanLabel = (schoolLabel || 'Planificación Curricular CNEB / MINEDU').replace(/^[\s\-–—]+/, '').trim()
   return new Footer({
     children: [
       new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 0, after: 0, line: 240 },
+        alignment: AlignmentType.LEFT,
+        spacing: { before: 40, after: 0, line: 240 },
+        border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0', space: 4 } },
+        tabStops: [{ type: TabStopType.RIGHT, position: printableWidthDxa }],
         children: [
-          ...(schoolLabel
-            ? [
-                new TextRun({
-                  text: `${schoolLabel}   |   `,
-                  font: 'Arial',
-                  size: 16,
-                  color: '64748B',
-                }),
-              ]
-            : []),
+          new TextRun({
+            text: `${cleanLabel} · CNEB / MINEDU\t`,
+            font: 'Arial',
+            size: 16,
+            color: '64748B',
+          }),
           new TextRun({ text: 'Página ', font: 'Arial', size: 16, color: '64748B' }),
           new TextRun({ children: [PageNumber.CURRENT], font: 'Arial', size: 16, color: '64748B' }),
           new TextRun({ text: ' de ', font: 'Arial', size: 16, color: '64748B' }),
           new TextRun({ children: [PageNumber.TOTAL_PAGES], font: 'Arial', size: 16, color: '64748B' }),
+        ],
+      }),
+    ],
+  })
+}
+
+function buildWordRunningHeader(
+  schoolName: string,
+  area: string,
+  grade: string,
+  teacherName: string,
+  year: string,
+  printableWidthDxa = 9071
+): Header {
+  const cleanSchool = (schoolName.replace(/^[\s\-–—]+/, '').trim() || 'INSTITUCIÓN EDUCATIVA').toUpperCase()
+  return new Header({
+    children: [
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        spacing: { before: 0, after: 60, line: 220 },
+        border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1', space: 4 } },
+        tabStops: [{ type: TabStopType.RIGHT, position: printableWidthDxa }],
+        children: [
+          new TextRun({
+            text: `${cleanSchool}\t`,
+            font: 'Arial',
+            size: 16,
+            bold: true,
+            color: '1E293B',
+          }),
+          new TextRun({
+            text: `${area} · ${grade} · Docente: ${teacherName} · ${year}`,
+            font: 'Arial',
+            size: 15,
+            color: '64748B',
+          }),
         ],
       }),
     ],
@@ -3635,20 +3907,21 @@ export function buildPracticeDocxDocument(
         left: { style: BorderStyle.NONE },
         right: { style: BorderStyle.NONE },
       },
+      verticalAlign: VerticalAlignTable.CENTER,
       shading: {
         fill: '1E3A8A',
         type: ShadingType.CLEAR,
       },
-      margins: { top: 160, bottom: 160, left: 100, right: 100 },
+      margins: { top: 140, bottom: 140, left: 100, right: 100 },
       children: [
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          spacing: { before: 120, after: 120 },
+          spacing: { before: 40, after: 40 },
           children: [
             new TextRun({
               text: (title || (isPrimaria ? 'FICHA DE APLICACIÓN' : 'PRÁCTICA DIRIGIDA')).toUpperCase(),
               bold: true,
-              size: 19,
+              size: 18,
               font: 'Arial',
               color: 'FFFFFF',
             }),
@@ -3662,6 +3935,7 @@ export function buildPracticeDocxDocument(
   const headerSectionChildren: any[] = [
     new Table({
       width: { size: totalTableDxa, type: WidthType.DXA },
+      layout: TableLayoutType.FIXED,
       columnWidths: headerColWidthsDxa,
       borders: {
         top: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
@@ -3669,7 +3943,7 @@ export function buildPracticeDocxDocument(
         left: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
         right: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
         insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'auto' },
-        insideVertical: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+        insideVertical: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
       },
       rows: [
         new TableRow({
@@ -4030,7 +4304,7 @@ export function buildPracticeDocxDocument(
     }
   }
 
-  const practiceFooter = buildWordPageFooter(school)
+  const practiceFooter = buildWordPageFooter(school, totalTableDxa)
 
   return new Document({
     compatibility: {
@@ -4054,6 +4328,10 @@ export function buildPracticeDocxDocument(
       {
         properties: {
           page: {
+            size: {
+              width: convertMillimetersToTwip(210),
+              height: convertMillimetersToTwip(297),
+            },
             margin: {
               top: convertMillimetersToTwip(13),
               bottom: convertMillimetersToTwip(13),
@@ -4203,17 +4481,18 @@ export async function downloadWordDoc(
     wordHeaderCells.push(
       new TableCell({
         width: { size: headerLogoW, type: WidthType.DXA },
+        verticalAlign: VerticalAlignTable.CENTER,
         borders: {
           top: { style: BorderStyle.NONE },
           bottom: { style: BorderStyle.NONE },
           left: { style: BorderStyle.NONE },
           right: { style: BorderStyle.NONE },
         },
-        margins: { top: 100, bottom: 100, left: 100, right: 60 },
+        margins: { top: 80, bottom: 80, left: 90, right: 50 },
         children: [
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { before: 20, after: 20 },
+            spacing: { before: 10, after: 10 },
             children: [wordLogoRun],
           }),
         ],
@@ -4224,30 +4503,31 @@ export async function downloadWordDoc(
   wordHeaderCells.push(
     new TableCell({
       width: { size: headerTextW, type: WidthType.DXA },
+      verticalAlign: VerticalAlignTable.CENTER,
       borders: {
         top: { style: BorderStyle.NONE },
         bottom: { style: BorderStyle.NONE },
         left: { style: BorderStyle.NONE },
         right: { style: BorderStyle.NONE },
       },
-      margins: { top: 140, bottom: 140, left: wordLogoRun ? 100 : 180, right: 120 },
+      margins: { top: 110, bottom: 110, left: wordLogoRun ? 90 : 160, right: 100 },
       children: [
         new Paragraph({
-          spacing: { before: 0, after: 50 },
+          spacing: { before: 0, after: 40, line: 240 },
           children: [
-            new TextRun({ text: (eduMeta.schoolName.replace(/^[\s\-–—]+/, '').trim() || 'INSTITUCIÓN EDUCATIVA').toUpperCase(), bold: true, size: 20, font: 'Arial', color: '1E293B' }),
+            new TextRun({ text: (eduMeta.schoolName.replace(/^[\s\-–—]+/, '').trim() || 'INSTITUCIÓN EDUCATIVA').toUpperCase(), bold: true, size: 19, font: 'Arial', color: '1E293B' }),
           ],
         }),
         new Paragraph({
-          spacing: { before: 0, after: 35 },
+          spacing: { before: 0, after: 30, line: 240 },
           children: [
-            new TextRun({ text: `Área: ${eduMeta.area}   |   Grado y Sección: ${eduMeta.gradeSection}`, size: 17, font: 'Arial', color: '475569' }),
+            new TextRun({ text: `Área: ${eduMeta.area}   |   Grado y Sección: ${eduMeta.gradeSection}`, size: 16, font: 'Arial', color: '475569' }),
           ],
         }),
         new Paragraph({
-          spacing: { before: 0, after: 30 },
+          spacing: { before: 0, after: 0, line: 240 },
           children: [
-            new TextRun({ text: `Docente: ${eduMeta.teacherName}   |   Año Lectivo: 2026`, size: 17, font: 'Arial', color: '475569' }),
+            new TextRun({ text: `Docente: ${eduMeta.teacherName}   |   Año Lectivo: ${eduMeta.year}`, size: 16, font: 'Arial', color: '475569' }),
           ],
         }),
       ],
@@ -4257,6 +4537,7 @@ export async function downloadWordDoc(
   wordHeaderCells.push(
     new TableCell({
       width: { size: headerBadgeW, type: WidthType.DXA },
+      verticalAlign: VerticalAlignTable.CENTER,
       borders: {
         top: { style: BorderStyle.NONE },
         bottom: { style: BorderStyle.NONE },
@@ -4267,16 +4548,16 @@ export async function downloadWordDoc(
         fill: '1E3A8A',
         type: ShadingType.CLEAR,
       },
-      margins: { top: 140, bottom: 140, left: 100, right: 100 },
+      margins: { top: 110, bottom: 110, left: 100, right: 100 },
       children: [
         new Paragraph({
           alignment: AlignmentType.CENTER,
-          spacing: { before: 120, after: 120 },
+          spacing: { before: 20, after: 20, line: 240 },
           children: [
             new TextRun({
               text: docBadge,
               bold: true,
-              size: 18,
+              size: 17,
               font: 'Arial',
               color: 'FFFFFF',
             }),
@@ -4288,6 +4569,7 @@ export async function downloadWordDoc(
 
   const eduHeaderTable = new Table({
     width: { size: totalHeaderWidthDxa, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
     columnWidths: headerColWidthsDxa,
     borders: {
       top: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
@@ -4295,17 +4577,18 @@ export async function downloadWordDoc(
       left: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
       right: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
       insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'auto' },
-      insideVertical: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+      insideVertical: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' },
     },
     rows: [
       new TableRow({
+        cantSplit: true,
         children: wordHeaderCells,
       }),
     ],
   })
 
   docChildren.push(eduHeaderTable)
-  docChildren.push(new Paragraph({ spacing: { before: 320, after: 80 }, children: [] }))
+  docChildren.push(new Paragraph({ spacing: { before: 60, after: 80, line: 240 }, children: [] }))
 
   const cleanContent = sanitizeTerminalBoxChars(replaceLetterheadPlaceholders(content, letterhead))
   const blocks = parseDocumentBlocks(cleanContent)
@@ -4317,13 +4600,14 @@ export async function downloadWordDoc(
         docChildren.push(new Paragraph({
           alignment: AlignmentType.CENTER,
           pageBreakBefore: isAnexo && docChildren.length > 0,
-          spacing: { before: isAnexo ? 120 : 240, after: 180, line: 360 },
+          spacing: { before: isAnexo ? 100 : 120, after: 140, line: 300 },
           keepNext: true,
           children: [new TextRun({
             text: cleanHeading(block.text).toUpperCase(),
             font: 'Arial',
-            size: 28, // 14pt
+            size: 26, // 13pt oficial A4
             bold: true,
+            color: '0F172A',
           })],
         }))
         break
@@ -4334,14 +4618,15 @@ export async function downloadWordDoc(
           const isSubDirection = l.trim().startsWith('(')
           docChildren.push(new Paragraph({
             alignment: AlignmentType.LEFT,
-            spacing: { before: isSubDirection ? 0 : 120, after: isSubDirection ? 160 : 60, line: 360 },
+            spacing: { before: isSubDirection ? 0 : 100, after: isSubDirection ? 120 : 50, line: 300 },
             keepNext: true,
             children: [new TextRun({
               text: cleanHeading(l),
               font: 'Arial',
-              size: 24, // 12pt
+              size: 21, // 10.5pt consistente con PDF
               bold: !isSubDirection,
               italics: isSubDirection,
+              color: '0F172A',
             })],
           }))
         }
@@ -4353,9 +4638,9 @@ export async function downloadWordDoc(
           const isLast = sIdx === block.lines.length - 1
           docChildren.push(new Paragraph({
             alignment: AlignmentType.LEFT,
-            spacing: { before: 0, after: isLast ? 200 : 40, line: 360 },
+            spacing: { before: 0, after: isLast ? 140 : 40, line: 300 },
             keepNext: true,
-            children: parseInlineMarkdownToDocx(cleanHeading(l), { bold: true, size: 24 }),
+            children: parseInlineMarkdownToDocx(cleanHeading(l), { bold: true, size: 21 }),
           }))
         }
         break
@@ -4363,13 +4648,14 @@ export async function downloadWordDoc(
       case 'CLAUSE':
         docChildren.push(new Paragraph({
           alignment: AlignmentType.LEFT,
-          spacing: { before: 240, after: 100, line: 360 },
+          spacing: { before: 180, after: 80, line: 300 },
           keepNext: true,
           children: [new TextRun({
             text: cleanHeading(block.text),
             font: 'Arial',
-            size: 24,
+            size: 22, // 11pt
             bold: true,
+            color: '0F172A',
           })],
         }))
         break
@@ -4379,49 +4665,29 @@ export async function downloadWordDoc(
         const isSubSection = /^[IVXLCDM]+(?:\.\d+)+/i.test(block.text)
         const isMainRoman = /^[IVXLCDM]+\.?\s+/i.test(block.text) && !isSubSection
 
-        if (isMainRoman || isAnexo) {
+        docChildren.push(new Paragraph({
+          alignment: isAnexo ? AlignmentType.CENTER : AlignmentType.LEFT,
+          pageBreakBefore: isAnexo && docChildren.length > 0,
+          spacing: {
+            before: isAnexo ? 100 : (isSubSection ? 80 : 180),
+            after: isSubSection ? 60 : 90,
+            line: 300,
+          },
+          keepNext: true,
+          children: [new TextRun({
+            text: isSubSection && !isMainRoman ? cleanHeading(block.text) : cleanHeading(block.text).toUpperCase(),
+            font: 'Arial',
+            size: isAnexo ? 25 : (isSubSection ? 21 : 23), // 12.5pt anexo, 11.5pt sección, 10.5pt subsección
+            bold: true,
+            color: '0F172A',
+          })],
+        }))
+        for (const sl of block.sublines) {
           docChildren.push(new Paragraph({
-            alignment: isAnexo ? AlignmentType.CENTER : AlignmentType.LEFT,
-            pageBreakBefore: isAnexo && docChildren.length > 0,
-            spacing: { before: isAnexo ? 120 : 240, after: 120, line: 360 },
-            keepNext: true,
-            children: [new TextRun({
-              text: cleanHeading(block.text).toUpperCase(),
-              font: 'Arial',
-              size: isAnexo ? 26 : 24,
-              bold: true,
-            })],
+            alignment: AlignmentType.LEFT,
+            spacing: { before: 0, after: 80, line: 300 },
+            children: parseInlineMarkdownToDocx(sl, { size: 21 }),
           }))
-          for (const sl of block.sublines) {
-            docChildren.push(new Paragraph({
-              alignment: AlignmentType.JUSTIFIED,
-              spacing: { before: 0, after: 120, line: 360 },
-              children: parseInlineMarkdownToDocx(sl, { size: 24 }),
-            }))
-          }
-        } else {
-          docChildren.push(new Paragraph({
-            alignment: isSubSection ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
-            spacing: {
-              before: isSubSection ? 0 : 240,
-              after: isSubSection ? 100 : 120,
-              line: 360,
-            },
-            keepNext: true,
-            children: [new TextRun({
-              text: isSubSection ? cleanHeading(block.text) : cleanHeading(block.text).toUpperCase(),
-              font: 'Arial',
-              size: 24,
-              bold: true,
-            })],
-          }))
-          for (const sl of block.sublines) {
-            docChildren.push(new Paragraph({
-              alignment: AlignmentType.JUSTIFIED,
-              spacing: { before: 0, after: 120, line: 340 },
-              children: parseInlineMarkdownToDocx(sl, { size: 21 }),
-            }))
-          }
         }
         break
       }
@@ -4432,13 +4698,13 @@ export async function downloadWordDoc(
         const isPetitorioItem = /^\d{1,2}\.\s+Pago\s+de/i.test(block.text)
 
         docChildren.push(new Paragraph({
-          alignment: AlignmentType.JUSTIFIED,
+          alignment: AlignmentType.LEFT,
           spacing: {
             before: 0,
-            after: isAnnex ? 40 : (isSubItem ? 40 : 80),
-            line: 340,
+            after: isAnnex ? 40 : (isSubItem ? 40 : 70),
+            line: 300,
           },
-          indent: (isSubItem || isPetitorioItem) ? { left: 720 } : undefined,
+          indent: (isSubItem || isPetitorioItem) ? { left: 480 } : undefined,
           children: parseInlineMarkdownToDocx(block.text, { size: 21 }),
         }))
         break
@@ -4447,9 +4713,9 @@ export async function downloadWordDoc(
       case 'BULLET':
         for (const item of block.items) {
           docChildren.push(new Paragraph({
-            alignment: AlignmentType.JUSTIFIED,
-            indent: { left: 720, hanging: 360 },
-            spacing: { before: 0, after: 60, line: 340 },
+            alignment: AlignmentType.LEFT,
+            indent: { left: 480, hanging: 240 },
+            spacing: { before: 0, after: 55, line: 300 },
             children: [
               new TextRun({ text: '•  ', font: 'Arial', size: 21, bold: true }),
               ...parseInlineMarkdownToDocx(item, { size: 21 }),
@@ -4462,8 +4728,8 @@ export async function downloadWordDoc(
         for (const item of block.items) {
           docChildren.push(new Paragraph({
             alignment: AlignmentType.LEFT,
-            indent: { left: 720, hanging: 360 },
-            spacing: { before: 0, after: 60, line: 340 },
+            indent: { left: 480, hanging: 240 },
+            spacing: { before: 0, after: 55, line: 300 },
             children: [
               ...parseInlineMarkdownToDocx(item, { size: 21 }),
             ],
@@ -4475,9 +4741,9 @@ export async function downloadWordDoc(
         for (const f of block.lines) {
           docChildren.push(new Paragraph({
             alignment: AlignmentType.LEFT,
-            indent: { left: 720 },
-            spacing: { before: 0, after: 40, line: 360 },
-            children: parseInlineMarkdownToDocx(f, { size: 24 }),
+            indent: { left: 360 },
+            spacing: { before: 0, after: 40, line: 300 },
+            children: parseInlineMarkdownToDocx(f, { size: 20 }),
           }))
         }
         break
@@ -4694,19 +4960,21 @@ export async function downloadWordDoc(
         const totalTableWidthDxa = Math.floor(convertMillimetersToTwip(printableWidthCm * 10))
 
         const ratios = computePedagogicalTableRatios(numCols, block.headers, block.rows)
-        const getColWidthDxa = (colIdx: number): number => {
-          if (colIdx < ratios.length - 1) {
-            return Math.floor(totalTableWidthDxa * ratios[colIdx])
+        const colWidthsDxa = ratios.map((_, idx) => {
+          if (idx < ratios.length - 1) {
+            return Math.floor(totalTableWidthDxa * ratios[idx])
           }
           const used = ratios.slice(0, -1).reduce((acc, r) => acc + Math.floor(totalTableWidthDxa * r), 0)
           return Math.max(400, totalTableWidthDxa - used)
-        }
+        })
+        const getColWidthDxa = (colIdx: number): number => colWidthsDxa[colIdx] || colWidthsDxa[0] || 1200
 
         const tableBorder = { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' }
         const docxRows: TableRow[] = []
+        const wordTableFontHalfPt = numCols >= 6 ? 16 : numCols === 5 ? 17 : 18
 
         // If it's a data table and headers are just DATO / DETALLE, omit header row
-        const omitHeader = isDataTable && (block.headers.length === 0 || block.headers.every(h => /^(?:DATO|DETALLE|CAMPO|PARÁMETRO)?$/i.test(h.trim())))
+        const omitHeader = isDataTable && (block.headers.length === 0 || block.headers.every(h => /^(?:DATO|DETALLE|CAMPO|PARÁMETRO)?$/i.test(cleanHeading(h).trim())))
 
         if (block.headers.length > 0 && !omitHeader) {
           const headerCells = block.headers.map((h, colIdx) => {
@@ -4714,7 +4982,8 @@ export async function downloadWordDoc(
             const isMoney = /MONTO/i.test(h)
             return new TableCell({
               width: { size: widthDxa, type: WidthType.DXA },
-              margins: { top: 80, bottom: 80, left: 110, right: 110 },
+              verticalAlign: VerticalAlignTable.CENTER,
+              margins: { top: 80, bottom: 80, left: 100, right: 100 },
               shading: { fill: 'EBF3FA' }, // Tono azul pizarra suave oficial MINEDU
               borders: {
                 top: tableBorder,
@@ -4725,12 +4994,12 @@ export async function downloadWordDoc(
               children: [
                 new Paragraph({
                   alignment: isMoney ? AlignmentType.RIGHT : AlignmentType.LEFT,
-                  spacing: { before: 40, after: 40, line: 240 },
+                  spacing: { before: 20, after: 20, line: 240 },
                   children: [
                     new TextRun({
                       text: cleanHeading(h).toUpperCase(),
                       font: 'Arial',
-                      size: 19, // 9.5pt oficial
+                      size: wordTableFontHalfPt, // 8.5-9pt consistente con PDF
                       bold: true,
                       color: '0F172A', // Slate-900
                     }),
@@ -4746,7 +5015,7 @@ export async function downloadWordDoc(
           block.rows.some(r => r.length === 4 && r[0].trim().length <= 30 && r[2].trim().length <= 30)
 
         for (const rawRow of block.rows) {
-          if (omitHeader && rawRow.every(c => /^(?:DATO|DETALLE|CAMPO|PARÁMETRO)?$/i.test(c.trim()))) {
+          if (omitHeader && rawRow.every(c => /^(?:DATO|DETALLE|CAMPO|PARÁMETRO)?$/i.test(cleanHeading(c).trim()))) {
             continue
           }
 
@@ -4759,14 +5028,15 @@ export async function downloadWordDoc(
                   new TableCell({
                     columnSpan: numCols,
                     width: { size: totalTableWidthDxa, type: WidthType.DXA },
-                    margins: { top: 80, bottom: 80, left: 110, right: 110 },
+                    verticalAlign: VerticalAlignTable.CENTER,
+                    margins: { top: 80, bottom: 80, left: 100, right: 100 },
                     shading: { fill: 'EBF3FA' },
                     borders: { top: tableBorder, bottom: tableBorder, left: tableBorder, right: tableBorder },
                     children: [
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
                         spacing: { before: 20, after: 20, line: 240 },
-                        children: parseInlineMarkdownToDocx(bannerText, { bold: true, size: 19 }),
+                        children: parseInlineMarkdownToDocx(bannerText, { bold: true, size: wordTableFontHalfPt }),
                       }),
                     ],
                   }),
@@ -4778,6 +5048,7 @@ export async function downloadWordDoc(
 
           const row = normalizeTableRow(rawRow, numCols)
           const isTotalRow = row.some(cell => /TOTAL/i.test(cell))
+          let totalRowLinesCount = 0
           const cells = row.map((cell, colIdx) => {
             const widthDxa = getColWidthDxa(colIdx)
             const isLabelCol = (isDataTable && colIdx === 0) || (is4ColKV && (colIdx === 0 || colIdx === 2))
@@ -4786,26 +5057,30 @@ export async function downloadWordDoc(
             const fillShading = isTotalRow ? 'EBF3FA' : (isLabelCol ? 'F8FAFC' : 'FFFFFF')
             const isBold = isTotalRow || isLabelCol
 
-            // Soporte de múltiples párrafos en celdas con saltos de línea (<br> o \n o viñetas)
+            // Soporte de múltiples párrafos en celdas preservando negritas/cursivas y saltos <br> / \n
             const cellLines = cell
               .split(/<br\s*\/?>|\r?\n/gi)
-              .map(s => isTotalRow ? cleanCellText(s).toUpperCase() : cleanCellText(s))
+              .map(s => {
+                const prepared = preserveMarkdownCellText(s)
+                return isTotalRow ? cleanCellText(prepared).toUpperCase() : prepared
+              })
               .filter(line => line.length > 0)
+            totalRowLinesCount = Math.max(totalRowLinesCount, cellLines.length)
 
             const cellParagraphs = (cellLines.length > 0 ? cellLines : ['']).map(lineStr => {
               return new Paragraph({
                 alignment: isMoney ? AlignmentType.RIGHT : AlignmentType.LEFT,
-                spacing: { before: 20, after: 20, line: 240 }, // Interlineado simple compacto
+                spacing: { before: 20, after: 20, line: 240 },
                 children: parseInlineMarkdownToDocx(lineStr, {
                   bold: isBold,
-                  size: 18, // 9pt legible y consistente con PDF
+                  size: wordTableFontHalfPt, // 8.5-9pt consistente con PDF
                 }),
               })
             })
 
             return new TableCell({
               width: { size: widthDxa, type: WidthType.DXA },
-              margins: { top: 75, bottom: 75, left: 110, right: 110 },
+              margins: { top: 70, bottom: 70, left: 100, right: 100 },
               shading: { fill: fillShading },
               borders: {
                 top: tableBorder,
@@ -4817,11 +5092,14 @@ export async function downloadWordDoc(
             })
           })
 
-          docxRows.push(new TableRow({ children: cells, cantSplit: true }))
+          // Permitir salto limpio en filas gigantes (p. ej. desarrollo de sesión >25 líneas)
+          docxRows.push(new TableRow({ children: cells, cantSplit: totalRowLinesCount <= 25 }))
         }
 
         docChildren.push(new Table({
           width: { size: totalTableWidthDxa, type: WidthType.DXA },
+          layout: TableLayoutType.FIXED,
+          columnWidths: colWidthsDxa,
           borders: {
             top: tableBorder,
             bottom: tableBorder,
@@ -4834,7 +5112,7 @@ export async function downloadWordDoc(
         }))
 
         docChildren.push(new Paragraph({
-          spacing: { before: 0, after: 140, line: 360 },
+          spacing: { before: 0, after: 100, line: 240 },
           children: [new TextRun({ text: '' })],
         }))
         break
@@ -4936,24 +5214,25 @@ export async function downloadWordDoc(
           docChildren.push(new Paragraph({
             alignment: AlignmentType.CENTER,
             pageBreakBefore: docChildren.length > 0,
-            spacing: { before: 120, after: 140, line: 360 },
+            spacing: { before: 100, after: 120, line: 300 },
             keepNext: true,
             children: [new TextRun({
               text: cleanHeading(block.text).toUpperCase(),
               font: 'Arial',
-              size: 26,
+              size: 25,
               bold: true,
+              color: '0F172A',
             })],
           }))
           break
         }
         const isDate = /^(?:[A-ZÁÉÍÓÚÑa-záéíóúñ]+,\s+\d{1,2}\s+de\s+[a-z]+\s+de\s+\d{4}\.?)$/i.test(block.text.trim())
         docChildren.push(new Paragraph({
-          alignment: isDate ? AlignmentType.LEFT : AlignmentType.JUSTIFIED,
+          alignment: AlignmentType.LEFT,
           spacing: {
             before: 0,
-            after: isDate ? 500 : 120,
-            line: 340,
+            after: isDate ? 320 : 90,
+            line: 300,
           },
           children: parseInlineMarkdownToDocx(block.text, { size: 21 }),
         }))
@@ -4962,9 +5241,17 @@ export async function downloadWordDoc(
     }
   }
 
-  const commonFooter = buildWordPageFooter(letterhead?.firmName)
+  const commonFooter = buildWordPageFooter(eduMeta.schoolName, totalHeaderWidthDxa)
+  const runningHeader = buildWordRunningHeader(
+    eduMeta.schoolName,
+    eduMeta.area,
+    eduMeta.grade,
+    eduMeta.teacherName,
+    eduMeta.year,
+    totalHeaderWidthDxa
+  )
 
-  // ── Documento OpenXML .docx con márgenes oficiales peruanos y paginación ──
+  // ── Documento OpenXML .docx A4 con márgenes oficiales peruanos y paginación ──
   const doc = new Document({
     compatibility: {
       version: 15,
@@ -4988,13 +5275,17 @@ export async function downloadWordDoc(
       {
         properties: {
           page: {
+            size: {
+              width: convertMillimetersToTwip(210),
+              height: convertMillimetersToTwip(297),
+            },
             margin: {
               top: convertMillimetersToTwip(fmt.marginTopCm * 10),
               bottom: convertMillimetersToTwip(fmt.marginBottomCm * 10),
               left: convertMillimetersToTwip(fmt.marginLeftCm * 10),
               right: convertMillimetersToTwip(fmt.marginRightCm * 10),
-              header: 708,
-              footer: 708,
+              header: 560,
+              footer: 560,
             },
           },
           titlePage: true,
@@ -5003,9 +5294,7 @@ export async function downloadWordDoc(
           first: new Header({
             children: [],
           }),
-          default: new Header({
-            children: [],
-          }),
+          default: runningHeader,
         },
         footers: {
           first: commonFooter,
@@ -5451,44 +5740,43 @@ export function buildPracticePdfDocument(
             py += 0.8
           } else if (pb.kind === 'TABLE') {
             const numCols = Math.max(pb.headers.length, ...pb.rows.map(r => r.length), 1)
-            const colW = totalContentWidth / numCols
+            const ratios = computePedagogicalTableRatios(numCols, pb.headers, pb.rows)
+            const colWidths = ratios.map(r => totalContentWidth * r)
             const hasHeaders = pb.headers.length > 0
-            const headerLines = hasHeaders
-              ? pb.headers.map((h) => {
-                  pdf.setFont('helvetica', 'bold')
-                  pdf.setFontSize(8)
-                  return pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(h)).toUpperCase(), Math.max(10, colW - 4))
-                })
-              : []
+            const normalizedHeaders = hasHeaders ? normalizeTableRow(pb.headers, numCols) : []
+            const headerLayout = hasHeaders
+              ? computePdfTableHeaderLayout(pdf, normalizedHeaders, colWidths, numCols)
+              : { fontSizePt: 8, linesPerCol: [] as string[][], lineHeightMm: 3.5 }
             const headerH = hasHeaders
-              ? Math.max(7, Math.max(...headerLines.map(hl => hl.length), 1) * 3.5 + 3)
+              ? Math.max(7, Math.max(...headerLayout.linesPerCol.map(hl => hl.length), 1) * headerLayout.lineHeightMm + 3)
               : 0
 
             const practiceRowMeta = pb.rows.map((rawRow) => {
               const row = normalizeTableRow(rawRow, numCols)
-              const cellLines = row.map((cell) => {
-                const txt = sanitizeForPdfText(cleanCellText(cell.replace(/<br\s*\/?>/gi, '\n')))
-                pdf.setFont('helvetica', 'normal')
-                pdf.setFontSize(8)
-                return pdf.splitTextToSize(txt, Math.max(10, colW - 4))
+              const styledCols = row.map((cell, cIdx) => {
+                const w = colWidths[cIdx] || colWidths[0]
+                return wrapStyledPdfText(pdf, preserveMarkdownCellText(cell), Math.max(10, w - 3.6), 8)
               })
-              const rowH = Math.max(6, Math.max(...cellLines.map(c => c.length), 1) * 3.5 + 2.5)
-              return { row, cellLines, rowH }
+              const rowH = Math.max(6, Math.max(...styledCols.map(c => c.length), 1) * 3.5 + 2.5)
+              return { row, styledCols, rowH }
             })
 
             const drawPracticeTableHeader = () => {
               if (!hasHeaders) return
-              pb.headers.forEach((_, cIdx) => {
+              let hx = marginLeft
+              normalizedHeaders.forEach((_, cIdx) => {
+                const w = colWidths[cIdx] || colWidths[0]
                 pdf.setFillColor(235, 243, 250)
                 pdf.setDrawColor(203, 213, 225)
                 pdf.setLineWidth(0.25)
-                pdf.rect(marginLeft + cIdx * colW, py, colW, headerH, 'FD')
+                pdf.rect(hx, py, w, headerH, 'FD')
                 pdf.setFont('helvetica', 'bold')
-                pdf.setFontSize(8)
+                pdf.setFontSize(headerLayout.fontSizePt)
                 pdf.setTextColor(15, 23, 42)
-                headerLines[cIdx].forEach((hl: string, lIdx: number) => {
-                  pdf.text(hl, marginLeft + cIdx * colW + 2, py + 4.2 + lIdx * 3.5)
+                headerLayout.linesPerCol[cIdx].forEach((hl: string, lIdx: number) => {
+                  pdf.text(hl, hx + 1.8, py + 4.2 + lIdx * headerLayout.lineHeightMm)
                 })
+                hx += w
               })
               py += headerH
             }
@@ -5508,17 +5796,18 @@ export function buildPracticePdfDocument(
                 py = drawPracticeHeader(false)
                 drawPracticeTableHeader()
               }
+              let rx = marginLeft
               rMeta.row.forEach((_, cIdx) => {
+                const w = colWidths[cIdx] || colWidths[0]
                 pdf.setFillColor(255, 255, 255)
                 pdf.setDrawColor(203, 213, 225)
                 pdf.setLineWidth(0.25)
-                pdf.rect(marginLeft + cIdx * colW, py, colW, rMeta.rowH, 'FD')
-                pdf.setFont('helvetica', 'normal')
-                pdf.setFontSize(8)
+                pdf.rect(rx, py, w, rMeta.rowH, 'FD')
                 pdf.setTextColor(30, 41, 59)
-                rMeta.cellLines[cIdx].forEach((cl: string, lIdx: number) => {
-                  pdf.text(cl, marginLeft + cIdx * colW + 2, py + 3.8 + lIdx * 3.5)
+                rMeta.styledCols[cIdx].forEach((lineSegs, lIdx) => {
+                  drawPdfStyledLine(pdf, lineSegs, rx + 1.8, py + 3.8 + lIdx * 3.5, 8)
                 })
+                rx += w
               })
               py += rMeta.rowH
             }
@@ -5634,14 +5923,17 @@ async function buildPdfDocInstance(
     format: 'a4',
   })
 
+  const fmt = { ...DEFAULT_LEGAL_FORMAT, ...options } as Required<DocFormatOptions>
   const pageWidth = 210
   const pageHeight = 297
-  const marginLeft = 25 // mm
-  const marginRight = 25 // mm
-  const marginTop = 25 // mm
-  const marginBottom = 25 // mm
-  const contentWidth = pageWidth - marginLeft - marginRight // 160 mm
+  const marginLeft = Math.max(12, Math.min(35, (fmt.marginLeftCm || 2.5) * 10))
+  const marginRight = Math.max(12, Math.min(35, (fmt.marginRightCm || 2.5) * 10))
+  const marginTop = Math.max(15, Math.min(35, (fmt.marginTopCm || 2.5) * 10))
+  const marginBottom = Math.max(18, Math.min(35, (fmt.marginBottomCm || 2.5) * 10))
+  const contentWidth = pageWidth - marginLeft - marginRight // 160 mm por defecto
   const safeTextWidth = contentWidth - 2 // 158 mm margen de seguridad anti-desborde
+  const pageStartY = Math.max(marginTop, 26)
+  const maxBodyY = pageHeight - Math.max(marginBottom, 18) - 4
 
   const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
   const letterhead = getSavedLetterhead()
@@ -5655,9 +5947,32 @@ async function buildPdfDocInstance(
   // Encabezado Oficial Institucional MINEDU en Página 1 (idéntico al Word: caja blanca + badge azul marino #1E3A8A)
   const drawFirstPageHeaderBox = () => {
     const boxY = marginTop
-    const boxH = 19
-    const badgeW = 54
+    const badgeW = Math.round(contentWidth * 0.34)
     const leftW = contentWidth - badgeW
+
+    let textX = marginLeft + 4
+    if (eduMeta.schoolLogo) {
+      textX = marginLeft + 18.5
+    }
+    const maxMetaW = Math.max(30, leftW - (textX - marginLeft) - 3)
+
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(9.5)
+    const schoolLines = pdf.splitTextToSize(sanitizeForPdfText(cleanSchoolName).toUpperCase(), maxMetaW).slice(0, 2)
+
+    pdf.setFont('helvetica', 'normal')
+    pdf.setFontSize(8.0)
+    const line1Lines = pdf.splitTextToSize(
+      sanitizeForPdfText(`Área: ${eduMeta.area}   |   Grado y Sección: ${eduMeta.gradeSection}`),
+      maxMetaW
+    ).slice(0, 2)
+    const line2Lines = pdf.splitTextToSize(
+      sanitizeForPdfText(`Docente: ${eduMeta.teacherName}   |   Año Lectivo: ${eduMeta.year}`),
+      maxMetaW
+    ).slice(0, 2)
+
+    const textBlockH = 4.0 + schoolLines.length * 4.2 + 0.8 + line1Lines.length * 3.8 + line2Lines.length * 3.8 + 2.8
+    const boxH = Math.max(19, textBlockH)
 
     // Caja principal con borde #CBD5E1
     pdf.setDrawColor(203, 213, 225)
@@ -5671,41 +5986,40 @@ async function buildPdfDocInstance(
     pdf.setDrawColor(203, 213, 225)
     pdf.rect(marginLeft + leftW, boxY, badgeW, boxH, 'S')
 
-    let textX = marginLeft + 4
     if (eduMeta.schoolLogo) {
       try {
-        pdf.addImage(eduMeta.schoolLogo, 'PNG', marginLeft + 3, boxY + 3, 13, 13)
-        textX = marginLeft + 18.5
+        pdf.addImage(eduMeta.schoolLogo, 'PNG', marginLeft + 3, boxY + (boxH - 13) / 2, 13, 13)
       } catch {}
     }
 
+    let metaY = boxY + 5.2
     pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(9.5)
     pdf.setTextColor(30, 41, 59)
-    const schoolLine = pdf.splitTextToSize(sanitizeForPdfText(cleanSchoolName).toUpperCase(), leftW - (textX - marginLeft) - 3)[0] || cleanSchoolName.toUpperCase()
-    pdf.text(schoolLine, textX, boxY + 6.2)
+    schoolLines.forEach((sl: string) => {
+      pdf.text(sl, textX, metaY)
+      metaY += 4.2
+    })
+    metaY += 0.6
 
     pdf.setFont('helvetica', 'normal')
-    pdf.setFontSize(7.8)
+    pdf.setFontSize(8.0)
     pdf.setTextColor(71, 85, 105)
-    const line1 = pdf.splitTextToSize(
-      sanitizeForPdfText(`Área: ${eduMeta.area}   |   Grado y Sección: ${eduMeta.gradeSection}`),
-      leftW - (textX - marginLeft) - 3
-    )[0] || ''
-    pdf.text(line1, textX, boxY + 11.2)
+    line1Lines.forEach((l1: string) => {
+      pdf.text(l1, textX, metaY)
+      metaY += 3.8
+    })
+    line2Lines.forEach((l2: string) => {
+      pdf.text(l2, textX, metaY)
+      metaY += 3.8
+    })
 
-    const line2 = pdf.splitTextToSize(
-      sanitizeForPdfText(`Docente: ${eduMeta.teacherName}   |   Año Lectivo: ${eduMeta.year}`),
-      leftW - (textX - marginLeft) - 3
-    )[0] || ''
-    pdf.text(line2, textX, boxY + 15.6)
-
-    // Texto del badge azul marino centrado
+    // Texto del badge azul marino centrado vertical y horizontalmente
     pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(8.5)
     pdf.setTextColor(255, 255, 255)
     const badgeLines = pdf.splitTextToSize(sanitizeForPdfText(docBadge), badgeW - 6)
-    const badgeStartY = boxY + (boxH - (badgeLines.length - 1) * 3.8) / 2 + 1.2
+    const badgeStartY = boxY + (boxH - (badgeLines.length - 1) * 3.8) / 2 + 1.1
     badgeLines.forEach((bl: string, idx: number) => {
       const bw = pdf.getTextWidth(bl)
       pdf.text(bl, marginLeft + leftW + (badgeW - bw) / 2, badgeStartY + idx * 3.8)
@@ -5716,32 +6030,34 @@ async function buildPdfDocInstance(
 
   const addHeader = (pageNum: number) => {
     if (pageNum === 1) return
-    // Encabezado compacto en páginas siguientes (2+)
+    // Encabezado compacto en páginas siguientes (2+) idéntico al Word
     let textX = marginLeft
     if (eduMeta.schoolLogo) {
       try {
-        pdf.addImage(eduMeta.schoolLogo, 'PNG', marginLeft, 8.5, 12, 12)
-        textX = marginLeft + 14.5
+        pdf.addImage(eduMeta.schoolLogo, 'PNG', marginLeft, 9, 10, 10)
+        textX = marginLeft + 12.5
       } catch {}
     }
 
+    const availHeaderW = pageWidth - marginRight - textX
     pdf.setFont('helvetica', 'bold')
-    pdf.setFontSize(9.5)
+    pdf.setFontSize(8.5)
     pdf.setTextColor(30, 41, 59)
-    pdf.text(sanitizeForPdfText(cleanSchoolName).toUpperCase(), textX, 14)
+    const hdrSchool = pdf.splitTextToSize(sanitizeForPdfText(cleanSchoolName).toUpperCase(), availHeaderW)[0] || ''
+    pdf.text(hdrSchool, textX, 13.5)
 
     pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(7.5)
     pdf.setTextColor(100, 116, 139)
-    pdf.text(
+    const hdrMeta = pdf.splitTextToSize(
       sanitizeForPdfText(`${eduMeta.area} · ${eduMeta.grade} · Docente: ${eduMeta.teacherName} · Año Lectivo: ${eduMeta.year}`),
-      textX,
-      18.5
-    )
+      availHeaderW
+    )[0] || ''
+    pdf.text(hdrMeta, textX, 17.8)
 
-    pdf.setDrawColor(226, 232, 240)
-    pdf.setLineWidth(0.3)
-    pdf.line(marginLeft, 21.5, pageWidth - marginRight, 21.5)
+    pdf.setDrawColor(203, 213, 225)
+    pdf.setLineWidth(0.25)
+    pdf.line(marginLeft, 20.5, pageWidth - marginRight, 20.5)
   }
 
   const addFooter = (pageNum: number, totalPages: number) => {
@@ -5751,9 +6067,9 @@ async function buildPdfDocInstance(
     pdf.line(marginLeft, footerY - 2.5, pageWidth - marginRight, footerY - 2.5)
 
     pdf.setFont('helvetica', 'normal')
-    pdf.setFontSize(7.5)
-    pdf.setTextColor(148, 163, 184)
-    pdf.text(sanitizeForPdfText(`${cleanSchoolName} · Planificación Curricular CNEB / MINEDU`), marginLeft, footerY + 1.5)
+    pdf.setFontSize(7.8)
+    pdf.setTextColor(100, 116, 139)
+    pdf.text(sanitizeForPdfText(`${cleanSchoolName} · CNEB / MINEDU`), marginLeft, footerY + 1.5)
 
     const pageStr = `Página ${pageNum} de ${totalPages}`
     const pageStrWidth = pdf.getTextWidth(pageStr)
@@ -5770,48 +6086,46 @@ async function buildPdfDocInstance(
     switch (block.kind) {
       case 'MAIN_TITLE': {
         const isAnexo = isAnexoHeading(block.text)
-        if (isAnexo && (pdf.getNumberOfPages() > 1 || currentY > 28 || blocks.indexOf(block) > 0)) {
+        if (isAnexo && (pdf.getNumberOfPages() > 1 || currentY > pageStartY + 2 || blocks.indexOf(block) > 0)) {
           pdf.addPage()
-          currentY = 27
+          currentY = pageStartY
         } else {
-          currentY += 4
-          if (currentY > pageHeight - marginBottom - 15) {
+          currentY += 3.5
+          if (currentY > maxBodyY - 12) {
             pdf.addPage()
-            currentY = 27
+            currentY = pageStartY
           }
         }
         pdf.setFont('helvetica', 'bold')
-        pdf.setFontSize(12.5)
-        pdf.setTextColor(10, 10, 10)
+        pdf.setFontSize(13)
+        pdf.setTextColor(15, 23, 42)
         const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)).toUpperCase(), safeTextWidth)
         wrapped.forEach((wl: string) => {
-          if (currentY > pageHeight - marginBottom - 10) {
+          if (currentY > maxBodyY) {
             pdf.addPage()
-            currentY = 27
+            currentY = pageStartY
           }
           const textW = pdf.getTextWidth(wl)
           const xPos = marginLeft + (contentWidth - textW) / 2
           pdf.text(wl, xPos, currentY)
-          currentY += 5.5
+          currentY += 5.4
         })
         currentY += 2
         break
       }
 
       case 'SUMILLA': {
-        pdf.setFont('helvetica', 'bold')
-        pdf.setFontSize(9.5)
-        pdf.setTextColor(20, 20, 20)
-        const sumillaWidth = 95
+        pdf.setTextColor(15, 23, 42)
+        const sumillaWidth = Math.min(95, contentWidth * 0.62)
         const sumillaX = pageWidth - marginRight - sumillaWidth
         for (const l of block.lines) {
-          const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(l)), sumillaWidth - 2)
-          wrapped.forEach((wl: string) => {
-            if (currentY > pageHeight - marginBottom - 10) {
+          const styledLines = wrapStyledPdfText(pdf, cleanHeading(l), sumillaWidth - 2, 10.5, { bold: true })
+          styledLines.forEach((lineSegs) => {
+            if (currentY > maxBodyY) {
               pdf.addPage()
-              currentY = 27
+              currentY = pageStartY
             }
-            pdf.text(wl, sumillaX, currentY)
+            drawPdfStyledLine(pdf, lineSegs, sumillaX, currentY, 10.5)
             currentY += 4.8
           })
         }
@@ -5824,18 +6138,18 @@ async function buildPdfDocInstance(
         for (const l of block.lines) {
           const isSub = l.trim().startsWith('(')
           pdf.setFont('helvetica', isSub ? 'italic' : 'bold')
-          pdf.setFontSize(10)
-          pdf.setTextColor(10, 10, 10)
+          pdf.setFontSize(10.5)
+          pdf.setTextColor(15, 23, 42)
           const raw = sanitizeForPdfText(cleanHeading(l))
           const textToPrint = isSub ? raw : raw.toUpperCase()
           const wrapped = pdf.splitTextToSize(textToPrint, safeTextWidth)
           wrapped.forEach((wl: string) => {
-            if (currentY > pageHeight - marginBottom - 10) {
+            if (currentY > maxBodyY) {
               pdf.addPage()
-              currentY = 27
+              currentY = pageStartY
             }
             pdf.text(wl, marginLeft, currentY)
-            currentY += 5.0
+            currentY += 4.8
           })
         }
         currentY += 1.5
@@ -5844,14 +6158,18 @@ async function buildPdfDocInstance(
 
       case 'CLAUSE': {
         currentY += 3.5
+        if (currentY > maxBodyY - 10) {
+          pdf.addPage()
+          currentY = pageStartY
+        }
         pdf.setFont('helvetica', 'bold')
-        pdf.setFontSize(10.5)
-        pdf.setTextColor(15, 15, 15)
+        pdf.setFontSize(11)
+        pdf.setTextColor(15, 23, 42)
         const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)), safeTextWidth)
         wrapped.forEach((wl: string) => {
-          if (currentY > pageHeight - marginBottom - 10) {
+          if (currentY > maxBodyY) {
             pdf.addPage()
-            currentY = 27
+            currentY = pageStartY
           }
           pdf.text(wl, marginLeft, currentY)
           currentY += 5.0
@@ -5862,24 +6180,30 @@ async function buildPdfDocInstance(
 
       case 'SECTION': {
         const isAnexo = isAnexoHeading(block.text)
-        if (isAnexo && (pdf.getNumberOfPages() > 1 || currentY > 28 || blocks.indexOf(block) > 0)) {
+        const isSubSection = /^[IVXLCDM]+(?:\.\d+)+/i.test(block.text)
+        const isMainRoman = /^[IVXLCDM]+\.?\s+/i.test(block.text) && !isSubSection
+        if (isAnexo && (pdf.getNumberOfPages() > 1 || currentY > pageStartY + 2 || blocks.indexOf(block) > 0)) {
           pdf.addPage()
-          currentY = 27
+          currentY = pageStartY
         } else {
-          currentY += 3
-          if (currentY > pageHeight - marginBottom - 15) {
+          currentY += isSubSection ? 1.8 : 3.2
+          if (currentY > maxBodyY - 12) {
             pdf.addPage()
-            currentY = 27
+            currentY = pageStartY
           }
         }
+        const headingPt = isAnexo ? 12.5 : (isSubSection ? 10.5 : 11.5)
         pdf.setFont('helvetica', 'bold')
-        pdf.setFontSize(isAnexo ? 13 : 11.5)
-        pdf.setTextColor(15, 15, 15)
-        const wrappedTitle = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)).toUpperCase(), safeTextWidth)
+        pdf.setFontSize(headingPt)
+        pdf.setTextColor(15, 23, 42)
+        const headingStr = isSubSection && !isMainRoman
+          ? sanitizeForPdfText(cleanHeading(block.text))
+          : sanitizeForPdfText(cleanHeading(block.text)).toUpperCase()
+        const wrappedTitle = pdf.splitTextToSize(headingStr, safeTextWidth)
         wrappedTitle.forEach((wl: string) => {
-          if (currentY > pageHeight - marginBottom - 10) {
+          if (currentY > maxBodyY) {
             pdf.addPage()
-            currentY = 27
+            currentY = pageStartY
           }
           if (isAnexo) {
             const tw = pdf.getTextWidth(wl)
@@ -5887,22 +6211,20 @@ async function buildPdfDocInstance(
           } else {
             pdf.text(wl, marginLeft, currentY)
           }
-          currentY += 5.0
+          currentY += 4.9
         })
         currentY += 1
 
-        pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10.5)
-        pdf.setTextColor(30, 30, 30)
+        pdf.setTextColor(30, 41, 59)
         for (const sl of block.sublines) {
-          const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(sl)), safeTextWidth)
-          wrapped.forEach((wl: string) => {
-            if (currentY > pageHeight - marginBottom - 10) {
+          const styledLines = wrapStyledPdfText(pdf, sl, safeTextWidth, 10.5)
+          styledLines.forEach((lineSegs) => {
+            if (currentY > maxBodyY) {
               pdf.addPage()
-              currentY = 27
+              currentY = pageStartY
             }
-            pdf.text(wl, marginLeft, currentY)
-            currentY += 5.0
+            drawPdfStyledLine(pdf, lineSegs, marginLeft, currentY, 10.5)
+            currentY += 4.8
           })
           currentY += 0.8
         }
@@ -5910,41 +6232,39 @@ async function buildPdfDocInstance(
       }
 
       case 'NUMBERED_ITEM': {
-        pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10.5)
-        pdf.setTextColor(30, 30, 30)
-        const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)), safeTextWidth)
-        wrapped.forEach((wl: string) => {
-          if (currentY > pageHeight - marginBottom - 10) {
+        pdf.setTextColor(30, 41, 59)
+        const isSubItem = /^(?:[–—\-•·]|\d{1,2}\))\s+/.test(block.text)
+        const itemX = isSubItem ? marginLeft + 5 : marginLeft
+        const itemMaxW = isSubItem ? safeTextWidth - 5 : safeTextWidth
+        const styledLines = wrapStyledPdfText(pdf, block.text, itemMaxW, 10.5)
+        styledLines.forEach((lineSegs) => {
+          if (currentY > maxBodyY) {
             pdf.addPage()
-            currentY = 27
+            currentY = pageStartY
           }
-          pdf.text(wl, marginLeft, currentY)
-          currentY += 5.0
+          drawPdfStyledLine(pdf, lineSegs, itemX, currentY, 10.5)
+          currentY += 4.8
         })
-        currentY += 0.8
+        currentY += 0.9
         break
       }
 
       case 'BULLET': {
-        pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10.5)
-        pdf.setTextColor(30, 30, 30)
+        pdf.setTextColor(30, 41, 59)
         for (const item of block.items) {
-          const cleanItem = sanitizeForPdfText(cleanHeading(item))
-          const wrapped = pdf.splitTextToSize(cleanItem, safeTextWidth - 8)
-          wrapped.forEach((wl: string, idx: number) => {
-            if (currentY > pageHeight - marginBottom - 10) {
+          const styledLines = wrapStyledPdfText(pdf, item, safeTextWidth - 6, 10.5)
+          styledLines.forEach((lineSegs, idx) => {
+            if (currentY > maxBodyY) {
               pdf.addPage()
-              currentY = 27
+              currentY = pageStartY
             }
             if (idx === 0) {
               pdf.setFont('helvetica', 'bold')
-              pdf.text('•', marginLeft + 2, currentY)
-              pdf.setFont('helvetica', 'normal')
+              pdf.setFontSize(10.5)
+              pdf.text('•', marginLeft + 1.5, currentY)
             }
-            pdf.text(wl, marginLeft + 6, currentY)
-            currentY += 5.0
+            drawPdfStyledLine(pdf, lineSegs, marginLeft + 5.5, currentY, 10.5)
+            currentY += 4.8
           })
           currentY += 0.8
         }
@@ -5952,19 +6272,16 @@ async function buildPdfDocInstance(
       }
 
       case 'CHECKBOX_LIST': {
-        pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10.5)
-        pdf.setTextColor(30, 30, 30)
+        pdf.setTextColor(30, 41, 59)
         for (const item of block.items) {
-          const cleanItem = sanitizeForPdfText(item)
-          const wrapped = pdf.splitTextToSize(cleanItem, safeTextWidth - 6)
-          wrapped.forEach((wl: string) => {
-            if (currentY > pageHeight - marginBottom - 10) {
+          const styledLines = wrapStyledPdfText(pdf, item, safeTextWidth - 5, 10.5)
+          styledLines.forEach((lineSegs) => {
+            if (currentY > maxBodyY) {
               pdf.addPage()
-              currentY = 27
+              currentY = pageStartY
             }
-            pdf.text(wl, marginLeft + 3, currentY)
-            currentY += 5.0
+            drawPdfStyledLine(pdf, lineSegs, marginLeft + 3, currentY, 10.5)
+            currentY += 4.8
           })
           currentY += 0.8
         }
@@ -5972,18 +6289,16 @@ async function buildPdfDocInstance(
       }
 
       case 'FIELD': {
-        pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(9.5)
-        pdf.setTextColor(20, 20, 20)
+        pdf.setTextColor(30, 41, 59)
         for (const f of block.lines) {
-          const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(f)), safeTextWidth - 6)
-          wrapped.forEach((wl: string) => {
-            if (currentY > pageHeight - marginBottom - 10) {
+          const styledLines = wrapStyledPdfText(pdf, f, safeTextWidth - 5, 10.0)
+          styledLines.forEach((lineSegs) => {
+            if (currentY > maxBodyY) {
               pdf.addPage()
-              currentY = 27
+              currentY = pageStartY
             }
-            pdf.text(wl, marginLeft + 4, currentY)
-            currentY += 4.6
+            drawPdfStyledLine(pdf, lineSegs, marginLeft + 4, currentY, 10.0)
+            currentY += 4.5
           })
         }
         break
@@ -6134,146 +6449,189 @@ async function buildPdfDocInstance(
         const ratios = computePedagogicalTableRatios(numCols, block.headers, block.rows)
         const colWidths = ratios.map(r => contentWidth * r)
 
-        const omitHeader = is2Col && (block.headers.length === 0 || block.headers.every(h => /^(?:DATO|DETALLE|CAMPO|PARÁMETRO)?$/i.test(h.trim())))
+        const omitHeader = is2Col && (block.headers.length === 0 || block.headers.every(h => /^(?:DATO|DETALLE|CAMPO|PARÁMETRO)?$/i.test(cleanHeading(h).trim())))
         const hasHeaders = block.headers.length > 0 && !omitHeader
         const normalizedHeaders = hasHeaders ? normalizeTableRow(block.headers, numCols) : []
-        const headerLinesPerCol = normalizedHeaders.map((h, colIdx) => {
-          const w = colWidths[colIdx] || colWidths[0]
-          pdf.setFont('helvetica', 'bold')
-          pdf.setFontSize(9.0)
-          return pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(h)).toUpperCase(), Math.max(10, w - 4))
-        })
-        const maxHeaderLines = hasHeaders ? Math.max(...headerLinesPerCol.map(l => l.length), 1) : 0
-        const headerRowH = hasHeaders ? Math.max(7.5, maxHeaderLines * 3.8 + 3.2) : 0
+        const headerLayout = hasHeaders
+          ? computePdfTableHeaderLayout(pdf, normalizedHeaders, colWidths, numCols)
+          : { fontSizePt: 8.8, linesPerCol: [] as string[][], lineHeightMm: 3.6 }
+        const maxHeaderLines = hasHeaders ? Math.max(...headerLayout.linesPerCol.map(l => l.length), 1) : 0
+        const headerRowH = hasHeaders ? Math.max(7.2, maxHeaderLines * headerLayout.lineHeightMm + 3.0) : 0
 
-        const tableRowMeta = block.rows.map((rawRow) => {
-          if (isBannerTableRow(rawRow, numCols)) {
-            pdf.setFont('helvetica', 'bold')
-            pdf.setFontSize(8.5)
-            const bannerText = sanitizeForPdfText(cleanCellText(rawRow[0]))
-            const bannerLines = pdf.splitTextToSize(bannerText, Math.max(20, contentWidth - 6))
-            const rowH = Math.max(6.5, bannerLines.length * 3.6 + 2.8)
+        const bodyFontPt = numCols >= 6 ? 8.0 : numCols === 5 ? 8.2 : 8.8
+        const cellLineH = numCols >= 5 ? 3.5 : 3.8
+
+        interface PdfStyledRowMeta {
+          isBanner: boolean
+          isTotalRow: boolean
+          row: string[]
+          bannerLines: string[]
+          styledLinesPerCol: StyledTextPart[][][]
+          maxLines: number
+          rowH: number
+        }
+
+        const tableRowMeta: PdfStyledRowMeta[] = block.rows
+          .filter(rawRow => !(omitHeader && rawRow.every(c => /^(?:DATO|DETALLE|CAMPO|PARÁMETRO)?$/i.test(cleanHeading(c).trim()))))
+          .map((rawRow) => {
+            if (isBannerTableRow(rawRow, numCols)) {
+              pdf.setFont('helvetica', 'bold')
+              pdf.setFontSize(bodyFontPt)
+              const bannerText = sanitizeForPdfText(cleanCellText(rawRow[0]))
+              const bannerLines = pdf.splitTextToSize(bannerText, Math.max(20, contentWidth - 6))
+              const rowH = Math.max(6.5, bannerLines.length * cellLineH + 2.8)
+              return {
+                isBanner: true,
+                isTotalRow: false,
+                row: [rawRow[0]],
+                bannerLines,
+                styledLinesPerCol: [],
+                maxLines: bannerLines.length,
+                rowH,
+              }
+            }
+
+            const row = normalizeTableRow(rawRow, numCols)
+            const isTotalRow = row.some(c => /TOTAL/i.test(c))
+            const styledLinesPerCol = row.map((cell, colIdx) => {
+              const w = colWidths[colIdx] || colWidths[0]
+              const isLabelCol = (is2Col && colIdx === 0) || (is4ColKV && (colIdx === 0 || colIdx === 2))
+              const isBold = isTotalRow || isLabelCol
+              const prepared = isTotalRow ? cleanCellText(cell).toUpperCase() : preserveMarkdownCellText(cell)
+              return wrapStyledPdfText(pdf, prepared, Math.max(8, w - 3.8), bodyFontPt, { bold: isBold })
+            })
+            const maxLines = Math.max(...styledLinesPerCol.map(l => l.length), 1)
+            const rowH = Math.max(6.5, maxLines * cellLineH + 2.8)
             return {
-              isBanner: true as const,
-              isTotalRow: false,
-              row: [rawRow[0]],
-              cellLinesPerCol: [bannerLines],
+              isBanner: false,
+              isTotalRow,
+              row,
+              bannerLines: [],
+              styledLinesPerCol,
+              maxLines,
               rowH,
             }
-          }
-
-          const row = normalizeTableRow(rawRow, numCols)
-          const isTotalRow = row.some(c => /TOTAL/i.test(c))
-          const cellLinesPerCol = row.map((cell, colIdx) => {
-            const w = colWidths[colIdx] || colWidths[0]
-            const isLabelCol = (is2Col && colIdx === 0) || (is4ColKV && (colIdx === 0 || colIdx === 2))
-            const isBold = isTotalRow || isLabelCol
-            pdf.setFont('helvetica', isBold ? 'bold' : 'normal')
-            pdf.setFontSize(8.8)
-            const cellFormatted = cell.replace(/<br\s*\/?>/gi, '\n')
-            const lines = cellFormatted.split('\n').map(l => cleanCellText(l)).filter(l => l.length > 0)
-            const cellText = sanitizeForPdfText(lines.join('\n'))
-            return pdf.splitTextToSize(isTotalRow ? cellText.toUpperCase() : cellText, Math.max(8, w - 4))
           })
-          const maxLines = Math.max(...cellLinesPerCol.map(l => l.length), 1)
-          const rowH = Math.max(6.5, maxLines * 3.7 + 2.8)
-          return {
-            isBanner: false as const,
-            isTotalRow,
-            row,
-            cellLinesPerCol,
-            rowH,
-          }
-        })
 
         const drawTableHeader = () => {
           if (!hasHeaders) return
           let curX = marginLeft
           normalizedHeaders.forEach((_, colIdx) => {
             const w = colWidths[colIdx] || colWidths[0]
-            const lines = headerLinesPerCol[colIdx]
-            pdf.setFillColor(235, 243, 250) // Tono pizarra suave oficial MINEDU #EBF3FA
-            pdf.setDrawColor(203, 213, 225) // Borde suave #CBD5E1
+            const lines = headerLayout.linesPerCol[colIdx] || ['']
+            pdf.setFillColor(235, 243, 250) // #EBF3FA
+            pdf.setDrawColor(203, 213, 225) // #CBD5E1
             pdf.setLineWidth(0.2)
             pdf.rect(curX, currentY, w, headerRowH, 'FD')
 
             pdf.setFont('helvetica', 'bold')
-            pdf.setFontSize(9.0)
-            pdf.setTextColor(15, 23, 42) // Slate-900
+            pdf.setFontSize(headerLayout.fontSizePt)
+            pdf.setTextColor(15, 23, 42)
 
+            const blockH = lines.length * headerLayout.lineHeightMm
+            const topOffset = Math.max(3.8, (headerRowH - blockH) / 2 + headerLayout.lineHeightMm * 0.72)
             lines.forEach((lineText: string, lineIdx: number) => {
-              pdf.text(lineText, curX + 2, currentY + 4.4 + (lineIdx * 3.8))
+              pdf.text(lineText, curX + 1.8, currentY + topOffset + (lineIdx * headerLayout.lineHeightMm))
             })
             curX += w
           })
           currentY += headerRowH
         }
 
-        // Evitar encabezado huérfano: garantizar espacio para el encabezado y al menos la primera fila
+        // Evitar encabezado huérfano: garantizar espacio para el encabezado y parte de la primera fila
         if (hasHeaders) {
-          const firstRowH = tableRowMeta[0]?.rowH || 0
-          if (currentY + headerRowH + firstRowH > pageHeight - marginBottom - 10) {
+          const minNeeded = headerRowH + Math.min(tableRowMeta[0]?.rowH || 0, 22)
+          if (currentY + minNeeded > maxBodyY) {
             pdf.addPage()
-            currentY = 27
+            currentY = pageStartY
           }
           drawTableHeader()
         }
 
-        // Filas de datos con cálculo dinámico de altura multilínea y repetición de encabezado al cambiar de página
+        // Filas de datos con soporte de partición limpia en filas gigantes (>1 página) y repetición de encabezado
         for (const rMeta of tableRowMeta) {
-          if (currentY + rMeta.rowH > pageHeight - marginBottom - 10) {
-            pdf.addPage()
-            currentY = 27
-            drawTableHeader()
-          }
-
           if (rMeta.isBanner) {
+            if (currentY + rMeta.rowH > maxBodyY) {
+              pdf.addPage()
+              currentY = pageStartY
+              drawTableHeader()
+            }
             pdf.setFillColor(235, 243, 250)
             pdf.setDrawColor(203, 213, 225)
             pdf.setLineWidth(0.2)
             pdf.rect(marginLeft, currentY, contentWidth, rMeta.rowH, 'FD')
             pdf.setFont('helvetica', 'bold')
-            pdf.setFontSize(8.5)
+            pdf.setFontSize(bodyFontPt)
             pdf.setTextColor(15, 23, 42)
-            rMeta.cellLinesPerCol[0].forEach((lineText: string, lineIdx: number) => {
+            rMeta.bannerLines.forEach((lineText: string, lineIdx: number) => {
               const tw = pdf.getTextWidth(lineText)
-              pdf.text(lineText, marginLeft + Math.max(2, (contentWidth - tw) / 2), currentY + 4.0 + (lineIdx * 3.4))
+              pdf.text(lineText, marginLeft + Math.max(2, (contentWidth - tw) / 2), currentY + 4.0 + (lineIdx * cellLineH))
             })
             currentY += rMeta.rowH
             continue
           }
 
-          let curX = marginLeft
-          rMeta.row.forEach((_, colIdx) => {
-            const w = colWidths[colIdx] || colWidths[0]
-            const isLabelCol = (is2Col && colIdx === 0) || (is4ColKV && (colIdx === 0 || colIdx === 2))
-            const isBold = rMeta.isTotalRow || isLabelCol
-            const lines = rMeta.cellLinesPerCol[colIdx]
+          // Si cabe en la página actual o si conviene saltar primero a página nueva
+          const fullPageBodyCapacity = maxBodyY - pageStartY - headerRowH - 4
+          if (currentY + rMeta.rowH > maxBodyY && rMeta.rowH <= fullPageBodyCapacity) {
+            pdf.addPage()
+            currentY = pageStartY
+            drawTableHeader()
+          }
 
-            if (rMeta.isTotalRow) {
-              pdf.setFillColor(235, 243, 250)
-            } else if (isLabelCol) {
-              pdf.setFillColor(248, 250, 252)
-            } else {
-              pdf.setFillColor(255, 255, 255)
+          let startLine = 0
+          while (startLine < rMeta.maxLines) {
+            const availH = maxBodyY - currentY
+            const maxLinesFit = Math.floor((availH - 2.8) / cellLineH)
+            if (maxLinesFit < 3) {
+              pdf.addPage()
+              currentY = pageStartY
+              drawTableHeader()
+              continue
             }
 
-            pdf.setDrawColor(203, 213, 225)
-            pdf.setLineWidth(0.2)
-            pdf.rect(curX, currentY, w, rMeta.rowH, 'FD')
+            const endLine = startLine === 0 && currentY + rMeta.rowH <= maxBodyY
+              ? rMeta.maxLines
+              : Math.min(rMeta.maxLines, startLine + maxLinesFit)
+            const sliceLineCount = endLine - startLine
+            const sliceH = startLine === 0 && endLine === rMeta.maxLines
+              ? rMeta.rowH
+              : Math.max(6.0, sliceLineCount * cellLineH + 2.8)
 
-            pdf.setFont('helvetica', isBold ? 'bold' : 'normal')
-            pdf.setFontSize(8.8)
-            pdf.setTextColor(30, 41, 59)
+            let curX = marginLeft
+            rMeta.row.forEach((_, colIdx) => {
+              const w = colWidths[colIdx] || colWidths[0]
+              const isLabelCol = (is2Col && colIdx === 0) || (is4ColKV && (colIdx === 0 || colIdx === 2))
+              const linesSlice = rMeta.styledLinesPerCol[colIdx].slice(startLine, endLine)
 
-            // Renderizado completo de todas las líneas de la celda pedagógica
-            lines.forEach((lineText: string, lineIdx: number) => {
-              pdf.text(lineText, curX + 2, currentY + 4.0 + (lineIdx * 3.7))
+              if (rMeta.isTotalRow) {
+                pdf.setFillColor(235, 243, 250)
+              } else if (isLabelCol) {
+                pdf.setFillColor(248, 250, 252)
+              } else {
+                pdf.setFillColor(255, 255, 255)
+              }
+
+              pdf.setDrawColor(203, 213, 225)
+              pdf.setLineWidth(0.2)
+              pdf.rect(curX, currentY, w, sliceH, 'FD')
+              pdf.setTextColor(30, 41, 59)
+
+              linesSlice.forEach((lineSegs, lineIdx) => {
+                drawPdfStyledLine(pdf, lineSegs, curX + 1.8, currentY + 3.9 + (lineIdx * cellLineH), bodyFontPt)
+              })
+
+              curX += w
             })
 
-            curX += w
-          })
-          currentY += rMeta.rowH
+            currentY += sliceH
+            startLine = endLine
+            if (startLine < rMeta.maxLines) {
+              pdf.addPage()
+              currentY = pageStartY
+              drawTableHeader()
+            }
+          }
         }
 
         currentY += 4
@@ -6386,34 +6744,32 @@ async function buildPdfDocInstance(
       case 'PLAIN': {
         const isAnexo = isAnexoHeading(block.text)
         if (isAnexo) {
-          if (pdf.getNumberOfPages() > 1 || currentY > 28 || blocks.indexOf(block) > 0) {
+          if (pdf.getNumberOfPages() > 1 || currentY > pageStartY + 2 || blocks.indexOf(block) > 0) {
             pdf.addPage()
-            currentY = 27
+            currentY = pageStartY
           }
           pdf.setFont('helvetica', 'bold')
-          pdf.setFontSize(12)
-          pdf.setTextColor(15, 15, 15)
+          pdf.setFontSize(12.5)
+          pdf.setTextColor(15, 23, 42)
           const clean = sanitizeForPdfText(cleanHeading(block.text)).toUpperCase()
           const wrapped = pdf.splitTextToSize(clean, safeTextWidth)
           wrapped.forEach((wl: string) => {
             const tw = pdf.getTextWidth(wl)
             pdf.text(wl, marginLeft + (contentWidth - tw) / 2, currentY)
-            currentY += 5.5
+            currentY += 5.2
           })
           currentY += 2
           break
         }
-        pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10.5)
-        pdf.setTextColor(30, 30, 30)
-        const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)), safeTextWidth)
-        wrapped.forEach((wl: string) => {
-          if (currentY > pageHeight - marginBottom - 10) {
+        pdf.setTextColor(30, 41, 59)
+        const styledLines = wrapStyledPdfText(pdf, block.text, safeTextWidth, 10.5)
+        styledLines.forEach((lineSegs) => {
+          if (currentY > maxBodyY) {
             pdf.addPage()
-            currentY = 27
+            currentY = pageStartY
           }
-          pdf.text(wl, marginLeft, currentY)
-          currentY += 5.0
+          drawPdfStyledLine(pdf, lineSegs, marginLeft, currentY, 10.5)
+          currentY += 4.8
         })
         currentY += 1.4
         break

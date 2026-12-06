@@ -21,7 +21,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { AGENTS, getAgent, normalizeSkillId } from '@/lib/agents'
-import { SPECIALIST_TEMPLATES, DocumentTemplateItem } from '@/lib/templates'
+import { SPECIALIST_TEMPLATES, getTemplatesForSpecialist, DocumentTemplateItem } from '@/lib/templates'
 import { copyTextToClipboard } from '@/lib/markdownPlugins'
 import { useAuth } from '@/context/AuthContext'
 import { localCache } from '@/lib/localCache'
@@ -58,6 +58,7 @@ export default function TemplatesModal({
   const [activeTab, setActiveTab] = useState<'custom' | 'cneb'>('custom')
   const [teacherTemplates, setTeacherTemplates] = useState<TeacherCustomTemplate[]>([])
   const [searchQuery, setSearchQuery] = useState('')
+  const [selectedCategory, setSelectedCategory] = useState<string>('Todas')
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
   const [isExtracting, setIsExtracting] = useState(false)
   const [extractingFileName, setExtractingFileName] = useState('')
@@ -96,6 +97,7 @@ export default function TemplatesModal({
     if (isOpen) {
       setActiveTab('custom') // Primero Mis Plantillas
       setSearchQuery('')
+      setSelectedCategory('Todas')
       setCopiedIndex(null)
       setPreviewTemplate(null)
       refreshTeacherTemplates()
@@ -125,24 +127,26 @@ export default function TemplatesModal({
   const rawTemplates = useMemo(() => {
     const aid = currentAgentId || 'mateo'
     const normalizedId = normalizeSkillId(aid)
-    return (
-      SPECIALIST_TEMPLATES[aid] ||
-      SPECIALIST_TEMPLATES[normalizedId] ||
-      SPECIALIST_TEMPLATES.mateo ||
-      []
-    )
+    return getTemplatesForSpecialist(SPECIALIST_TEMPLATES[aid] ? aid : normalizedId)
   }, [currentAgentId])
 
+  const templateCategories = useMemo(() => {
+    const cats = Array.from(new Set(rawTemplates.map((t) => t.category).filter(Boolean))) as string[]
+    return ['Todas', ...cats]
+  }, [rawTemplates])
+
   const filteredCnebTemplates = useMemo(() => {
-    if (!searchQuery.trim()) return rawTemplates
-    const q = searchQuery.toLowerCase().trim()
-    return rawTemplates.filter(
-      (t) =>
+    return rawTemplates.filter((t) => {
+      if (selectedCategory !== 'Todas' && t.category !== selectedCategory) return false
+      if (!searchQuery.trim()) return true
+      const q = searchQuery.toLowerCase().trim()
+      return (
         t.label.toLowerCase().includes(q) ||
         (t.category && t.category.toLowerCase().includes(q)) ||
         t.prompt.toLowerCase().includes(q)
-    )
-  }, [rawTemplates, searchQuery])
+      )
+    })
+  }, [rawTemplates, searchQuery, selectedCategory])
 
   const filteredCustomTemplates = useMemo(() => {
     if (!searchQuery.trim()) return teacherTemplates
@@ -635,7 +639,26 @@ export default function TemplatesModal({
           {/* TAB 2: PLANTILLAS OFICIALES CNEB POR ESPECIALISTA              */}
           {/* ============================================================== */}
           {activeTab === 'cneb' && (
-            <div>
+            <div className="space-y-4">
+              {templateCategories.length > 2 && (
+                <div className="flex items-center gap-1.5 flex-wrap pb-1">
+                  {templateCategories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold transition-all cursor-pointer border ${
+                        selectedCategory === cat
+                          ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs'
+                          : 'bg-slate-50 hover:bg-[#EFF6FF] text-slate-600 hover:text-[#1D4ED8] border-slate-200'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {filteredCnebTemplates.length === 0 ? (
                 <div className="text-center py-16 px-4">
                   <FileText size={36} className="mx-auto text-slate-300 mb-2" />

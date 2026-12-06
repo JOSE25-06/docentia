@@ -21,6 +21,107 @@ export interface DocumentTemplateItem {
   category?: string
 }
 
+export const DAILY_TEACHER_TOOLKIT_TEMPLATES: DocumentTemplateItem[] = [
+  {
+    label: 'Dame 3 Alternativas Distintas para mi Clase (Elegir Enfoque)',
+    icon: Sparkles,
+    badgeColor: '#D97706',
+    category: 'Alternativas de Clase',
+    prompt: 'Tengo una clase sobre [indica tema y grado]. Antes de redactar la sesión, dame 3 a 4 alternativas pedagógicas distintas (Vivencial/Concreta, Gamificada en Equipos, Aprendizaje Basado en Proyectos y DUA) con su estrategia, actividad estrella y evidencia para elegir cuál desarrollar completa.',
+  },
+  {
+    label: 'Programación Curricular Anual (PCA) por Bimestres',
+    icon: Layers,
+    badgeColor: '#1D4ED8',
+    category: 'Planificación Anual',
+    prompt: 'Elabora la Programación Curricular Anual (PCA) completa alineada al CNEB y R.M. 587-2023-MINEDU (Datos Informativos, Caracterización del contexto y estudiantes, Organización de 8 Unidades/Proyectos en 4 Bimestres, Matriz de Competencias y Enfoques Transversales) para: [indica área y grado]',
+  },
+  {
+    label: 'Experiencia / Proyecto de Aprendizaje (EdA / ABPr)',
+    icon: FolderOpen,
+    badgeColor: '#0284C7',
+    category: 'Planificación Anual',
+    prompt: 'Diseña una Experiencia / Proyecto de Aprendizaje completa de 4 semanas (Situación Significativa contextualizada al Perú, Reto, Producto Integrador, Matriz de Propósitos CNEB, Secuencia de Sesiones articuladas y Rúbrica Holística) sobre: [indica problemática o proyecto y grado]',
+  },
+  {
+    label: 'Sesión Gamificada con Retos y Dinámica Colaborativa',
+    icon: Star,
+    badgeColor: '#059669',
+    category: 'Actividad Lúdica',
+    prompt: 'Planifica una sesión de aprendizaje CNEB altamente motivadora usando gamificación (misiones por equipos, tarjetas de reto, sistema de puntos formativo e insignias), con ficha práctica e instrumento de evaluación sobre: [indica tema y grado]',
+  },
+  {
+    label: 'Sesión con Diseño Universal para el Aprendizaje (DUA - Ley 29973)',
+    icon: Award,
+    badgeColor: '#7C3AED',
+    category: 'Inclusión DUA y Refuerzo',
+    prompt: 'Elabora una sesión de aprendizaje oficial aplicando los 3 principios del DUA (múltiples formas de representación visual/auditiva/concreta, acción/expresión y motivación) y ajustes razonables para estudiantes con NEE (R.V.M. 045-2022-MINEDU) sobre: [indica tema y grado]',
+  },
+  {
+    label: 'Sesión Contextualizada para Aula Rural / Multigrado (MSE)',
+    icon: BookOpen,
+    badgeColor: '#0D9488',
+    category: 'Planificación CNEB',
+    prompt: 'Diseña una sesión de aprendizaje para contexto rural / aula multigrado articulada al calendario comunal, saberes locales y materiales concretos del entorno, con actividades diferenciadas por ciclo/grado sobre: [indica tema y grados]',
+  },
+  {
+    label: 'Evaluación Diagnóstica (Inicio / Proceso / Salida) + Matriz',
+    icon: ClipboardCheck,
+    badgeColor: '#9333EA',
+    category: 'Evaluación Formativa',
+    prompt: 'Elabora una Evaluación Diagnóstica completa alineada al CNEB y RVM 094-2020 con: Tabla de Especificaciones (Competencia, Capacidad, Desempeño, Ítem), Prueba de 10 ítems graduales, Clave de Respuestas y Matriz de Sistematización de Logros (AD, A, B, C) para: [indica grado y tema/unidad]',
+  },
+  {
+    label: 'Registro Auxiliar de Evaluación Formativa (AD, A, B, C)',
+    icon: Grid,
+    badgeColor: '#7E22CE',
+    category: 'Evaluación Formativa',
+    prompt: 'Genera un Registro Auxiliar oficial de Evaluación Formativa (RVM 094-2020-MINEDU) en tabla lista para imprimir/Word con nómina de ejemplo, 4 criterios observables por competencia, niveles AD/A/B/C, columna de conclusiones descriptivas y resumen estadístico para: [indica área, grado y competencia]',
+  },
+  {
+    label: 'Plan de Refuerzo Escolar (R.M. N° 587-2023-MINEDU)',
+    icon: CheckCircle2,
+    badgeColor: '#EA580C',
+    category: 'Inclusión DUA y Refuerzo',
+    prompt: 'Redacta un Plan de Refuerzo Escolar para estudiantes en nivel Inicio (C) y Proceso (B) con diagnóstico de brechas, metas bimestrales, cronograma de sesiones de nivelación, estrategias diferenciadas y ficha de seguimiento para: [indica área y grado]',
+  },
+  {
+    label: 'Plan Educativo Personalizado (PEP) y Ajustes Razonables',
+    icon: FileText,
+    badgeColor: '#6D28D9',
+    category: 'Inclusión DUA y Refuerzo',
+    prompt: 'Elabora un Plan Educativo Personalizado (PEP) según D.S. N° 007-2021-MINEDU y R.V.M. N° 045-2022-MINEDU con perfil de fortalezas/barreras, competencias priorizadas, ajustes de acceso/metodológicos/evaluación y acuerdos con la familia para un estudiante con: [indica necesidad educativa sin datos personales reales y grado]',
+  },
+  {
+    label: 'Informe Técnico-Pedagógico Bimestral para Dirección / UGEL',
+    icon: FileText,
+    badgeColor: '#1E3A8A',
+    category: 'Gestión UGEL / Informes',
+    prompt: 'Redacta un Informe Técnico-Pedagógico formal dirigido a Dirección / Subdirección / UGEL sobre el avance curricular del bimestre: datos informativos, tabla de resultados cuantitativos y cualitativos (AD, A, B, C), logros alcanzados, dificultades identificadas, acciones de mejora y compromisos para: [indica área, grado y bimestre]',
+  },
+  {
+    label: 'Acta de Reunión de Padres de Familia y Acuerdos de Aula',
+    icon: FileText,
+    badgeColor: '#0F766E',
+    category: 'Familias y Tutoría',
+    prompt: 'Elabora un modelo formal de Acta de Reunión con Madres y Padres de Familia (agenda, informe académico y socioemocional, acuerdos y compromisos compartidos y cuadro de firmas de asistencia) para: [indica grado y motivo de reunión]',
+  },
+  {
+    label: 'Comunicado Breve para Familias (Listo para WhatsApp / Circular)',
+    icon: Sparkles,
+    badgeColor: '#10B981',
+    category: 'Familias y Tutoría',
+    prompt: 'Redacta un comunicado claro, cálido y formal para enviar por WhatsApp o agenda escolar a los padres de familia informando sobre el propósito de aprendizaje de la semana, materiales requeridos y recomendaciones de apoyo en casa sobre: [indica tema o actividad y grado]',
+  },
+  {
+    label: 'Protocolo de Atención de Convivencia Escolar (D.S. 004-2018)',
+    icon: Award,
+    badgeColor: '#BE123C',
+    category: 'Familias y Tutoría',
+    prompt: 'Elabora una ficha operativa y acta de atención preventiva/formativa alineada al D.S. N° 004-2018-MINEDU, Ley N° 30403 y pasos del portal SíseVe (sin exponer datos reales de menores) para orientar la convivencia democrática ante: [indica situación escolar]',
+  },
+]
+
 export const SPECIALIST_TEMPLATES: Record<string, DocumentTemplateItem[]> = {
   mateo: [
     {
@@ -279,6 +380,20 @@ export const SPECIALIST_TEMPLATES: Record<string, DocumentTemplateItem[]> = {
       prompt: 'Diseña una sesión de tutoría para estudiantes de secundaria sobre autoconocimiento, vocación y formulación de su proyecto de vida a corto y mediano plazo: [indica grado]',
     },
   ],
+}
+
+export function getTemplatesForSpecialist(agentId?: string): DocumentTemplateItem[] {
+  const aid = (agentId || 'mateo').toLowerCase().trim()
+  const areaSpecific = SPECIALIST_TEMPLATES[aid] || SPECIALIST_TEMPLATES.mateo || []
+  const seen = new Set(areaSpecific.map((t) => t.label))
+  const combined = [...areaSpecific]
+  for (const toolTpl of DAILY_TEACHER_TOOLKIT_TEMPLATES) {
+    if (!seen.has(toolTpl.label)) {
+      combined.push(toolTpl)
+      seen.add(toolTpl.label)
+    }
+  }
+  return combined
 }
 
 // Aliases para compatibilidad (IDs heredados y canónicos CNEB)

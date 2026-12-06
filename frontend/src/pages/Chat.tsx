@@ -28,6 +28,7 @@ import { formatDate, formatTime } from '@/lib/utils'
 import {
   downloadWordDoc,
   downloadPdfDoc,
+  generatePdfDocBlob,
   printDocument,
   extractDocumentFromMessage,
   isPracticeDoc,
@@ -4489,22 +4490,109 @@ function ChatMessage({
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [showMoreActions])
 
+  const buildWhatsappPedagogicalSummary = (docTitle: string, docContent: string): string => {
+    const letterhead = getActiveEducationalLetterhead(docContent, docTitle, activeSkill.name)
+    const extractField = (pattern: RegExp): string => {
+      const m = docContent.match(pattern)
+      if (!m || !m[1]) return ''
+      return m[1]
+        .replace(/<br\s*\/?>/gi, ' · ')
+        .replace(/[*_`#]/g, '')
+        .replace(/\|/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+    }
+
+    const competencia = extractField(/\|\s*\*{0,2}Competencia[^|]*\|\s*([^|\n]+)/i)
+    const proposito = extractField(/(?:Prop[oó]sito(?:\s+de\s+la\s+sesi[oó]n)?|Prop[oó]sito)\s*:?\*{0,2}\s*([^\n|]+)/i)
+    const evidencia = extractField(/\|\s*\*{0,2}Evidencia[^|]*\|\s*([^|\n]+)/i)
+    const criterios = extractField(/\|\s*\*{0,2}Criterios[^|]*\|\s*([^|\n]+)/i)
+
+    const lines: string[] = [
+      `*DOCENTIA · ${letterhead.schoolName.replace(/^[\s\-–—]+/, '').trim().toUpperCase()}*`,
+      `*${docTitle.toUpperCase()}*`,
+      `Área: ${letterhead.area} | Grado: ${letterhead.grade}`,
+      `Docente: ${letterhead.teacherName}`,
+      '',
+    ]
+
+    if (competencia) lines.push(`*Competencia CNEB:* ${competencia}`)
+    if (proposito) lines.push(`*Propósito:* ${proposito}`)
+    if (evidencia) lines.push(`*Evidencia esperada:* ${evidencia}`)
+    if (criterios) lines.push(`*Criterios:* ${criterios.slice(0, 260)}`)
+
+    if (!competencia && !proposito && !evidencia) {
+      const plainSummary = docContent
+        .replace(/```[\s\S]*?```/g, '')
+        .replace(/^#{1,6}\s+/gm, '')
+        .replace(/\*\*/g, '')
+        .split('\n')
+        .map((l) => l.replace(/^\|+|\|+$/g, '').replace(/\|/g, ' — ').trim())
+        .filter((l) => l.length > 8 && !/^[\-:\s—]+$/.test(l))
+        .slice(0, 6)
+        .join('\n')
+      lines.push(plainSummary.slice(0, 650))
+    }
+
+    lines.push('', '_Adjunto el documento completo en PDF (Formato Oficial CNEB / RVM 094-2020-MINEDU)._')
+    return lines.join('\n')
+  }
+
   const handleCopyWhatsapp = async (docTitle: string, docContent: string) => {
-    const cleanExcerpt = docContent
-      .replace(/^#{1,6}\s+/gm, '')
-      .replace(/\*\*/g, '')
-      .replace(/\|[^\n]+\|/g, '')
-      .trim()
-      .slice(0, 480)
-    const formatted = `*DOCENTIA PEDAGÓGICA CNEB 2026*\n\n*${docTitle.toUpperCase()}*\n\n${cleanExcerpt}...\n\n_Estructurado bajo Currículo Nacional CNEB y RVM 094-2020_\nPruébalo gratis en: https://docentia.pe`
-    const ok = await copyTextToClipboard(formatted)
-    if (ok) {
+    const formatted = buildWhatsappPedagogicalSummary(docTitle, docContent)
+    try {
+      setIsExportingPdf(true)
+      const { blob, filename } = await generatePdfDocBlob(docTitle, docContent, docTitle, {
+        areaOverride: activeSkill.name,
+      })
+      const pdfFile = new File([blob], filename, { type: 'application/pdf' })
+
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [pdfFile] })
+      ) {
+        await navigator.share({
+          files: [pdfFile],
+          title: docTitle,
+          text: formatted,
+        })
+        setCopiedWhatsapp(true)
+        toast.success('¡Documento PDF compartido!')
+        setTimeout(() => setCopiedWhatsapp(false), 2000)
+        return
+      }
+
+      // Respaldo en navegadores de escritorio que no soportan envío directo de archivos:
+      // 1) Descargar automáticamente el PDF listo para arrastrar al chat de WhatsApp
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+
+      await copyTextToClipboard(formatted)
       setCopiedWhatsapp(true)
-      toast.success('¡Copiado para WhatsApp! Abriendo WhatsApp...')
-      setTimeout(() => setCopiedWhatsapp(false), 2000)
+      toast.success('PDF descargado para adjuntar en WhatsApp y resumen copiado.')
+      setTimeout(() => setCopiedWhatsapp(false), 2500)
       window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(formatted)}`, '_blank')
-    } else {
-      toast.error('No se pudo copiar al portapapeles.')
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return
+      const ok = await copyTextToClipboard(formatted)
+      if (ok) {
+        setCopiedWhatsapp(true)
+        toast.success('Resumen pedagógico copiado. Abriendo WhatsApp...')
+        setTimeout(() => setCopiedWhatsapp(false), 2000)
+        window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(formatted)}`, '_blank')
+      } else {
+        toast.error('No se pudo compartir el documento por WhatsApp.')
+      }
+    } finally {
+      setIsExportingPdf(false)
     }
   }
 
@@ -5287,6 +5375,33 @@ function ChatMessage({
                 >
                   <Users size={11} className="text-purple-600" />
                   <span>+ DUA Inclusión</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSendQuickPrompt(`Dame 3 alternativas pedagógicas distintas para dictar esta misma clase (por ejemplo: Opción 1 Vivencial/Concreta, Opción 2 Gamificada en Equipos, Opción 3 Aprendizaje Basado en Proyectos/Reto Real) con estrategia, actividad estrella y evidencia para elegir una.`)}
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-700 border border-slate-200 hover:border-amber-300 transition-all cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1"
+                  title="Ver 3 enfoques alternativos para elegir cómo dictar la clase"
+                >
+                  <Lightbulb size={11} className="text-amber-600" />
+                  <span>+ 3 Alternativas de Clase</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSendQuickPrompt(`Genera una Evaluación / Práctica Dirigida a 2 Columnas de 10 preguntas con alternativas (A-E), Tabla de Especificaciones CNEB y Clave de Respuestas sobre este tema.`)}
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200 hover:border-sky-300 transition-all cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1"
+                  title="Generar examen o práctica calificada con clave de respuestas"
+                >
+                  <ClipboardCheck size={11} className="text-sky-600" />
+                  <span>+ Examen con Clave</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSendQuickPrompt(`Redacta un Comunicado breve y claro para enviar por WhatsApp a los padres de familia explicando el propósito de esta clase, materiales necesarios y cómo apoyar desde casa.`)}
+                  className="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-white hover:bg-teal-50 text-slate-700 hover:text-teal-700 border border-slate-200 hover:border-teal-300 transition-all cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1"
+                  title="Crear comunicado listo para padres de familia"
+                >
+                  <Share2 size={11} className="text-teal-600" />
+                  <span>+ Comunicado Padres</span>
                 </button>
               </div>
             )}

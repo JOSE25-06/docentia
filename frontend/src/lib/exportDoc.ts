@@ -4191,11 +4191,18 @@ export async function downloadWordDoc(
     }
   }
 
+  const printableWidthCmHdr = Math.max(12, 21.0 - (fmt.marginLeftCm || 2.5) - (fmt.marginRightCm || 2.5))
+  const totalHeaderWidthDxa = Math.floor(convertMillimetersToTwip(printableWidthCmHdr * 10))
+  const headerLogoW = wordLogoRun ? Math.floor(totalHeaderWidthDxa * 0.14) : 0
+  const headerBadgeW = Math.floor(totalHeaderWidthDxa * 0.34)
+  const headerTextW = totalHeaderWidthDxa - headerLogoW - headerBadgeW
+  const headerColWidthsDxa = wordLogoRun ? [headerLogoW, headerTextW, headerBadgeW] : [headerTextW, headerBadgeW]
+
   const wordHeaderCells: TableCell[] = []
   if (wordLogoRun) {
     wordHeaderCells.push(
       new TableCell({
-        width: { size: 14, type: WidthType.PERCENTAGE },
+        width: { size: headerLogoW, type: WidthType.DXA },
         borders: {
           top: { style: BorderStyle.NONE },
           bottom: { style: BorderStyle.NONE },
@@ -4216,31 +4223,31 @@ export async function downloadWordDoc(
 
   wordHeaderCells.push(
     new TableCell({
-      width: { size: wordLogoRun ? 52 : 66, type: WidthType.PERCENTAGE },
+      width: { size: headerTextW, type: WidthType.DXA },
       borders: {
         top: { style: BorderStyle.NONE },
         bottom: { style: BorderStyle.NONE },
         left: { style: BorderStyle.NONE },
         right: { style: BorderStyle.NONE },
       },
-      margins: { top: 160, bottom: 160, left: wordLogoRun ? 100 : 180, right: 120 },
+      margins: { top: 140, bottom: 140, left: wordLogoRun ? 100 : 180, right: 120 },
       children: [
         new Paragraph({
           spacing: { before: 0, after: 50 },
           children: [
-            new TextRun({ text: (eduMeta.schoolName.replace(/^[\s\-–—]+/, '').trim() || 'INSTITUCIÓN EDUCATIVA').toUpperCase(), bold: true, size: 21, font: 'Arial', color: '1E293B' }),
+            new TextRun({ text: (eduMeta.schoolName.replace(/^[\s\-–—]+/, '').trim() || 'INSTITUCIÓN EDUCATIVA').toUpperCase(), bold: true, size: 20, font: 'Arial', color: '1E293B' }),
           ],
         }),
         new Paragraph({
           spacing: { before: 0, after: 35 },
           children: [
-            new TextRun({ text: `Área: ${eduMeta.area}   |   Grado y Sección: ${eduMeta.gradeSection}`, size: 18, font: 'Arial', color: '475569' }),
+            new TextRun({ text: `Área: ${eduMeta.area}   |   Grado y Sección: ${eduMeta.gradeSection}`, size: 17, font: 'Arial', color: '475569' }),
           ],
         }),
         new Paragraph({
           spacing: { before: 0, after: 30 },
           children: [
-            new TextRun({ text: `Docente: ${eduMeta.teacherName}   |   Año Lectivo: 2026`, size: 18, font: 'Arial', color: '475569' }),
+            new TextRun({ text: `Docente: ${eduMeta.teacherName}   |   Año Lectivo: 2026`, size: 17, font: 'Arial', color: '475569' }),
           ],
         }),
       ],
@@ -4249,7 +4256,7 @@ export async function downloadWordDoc(
 
   wordHeaderCells.push(
     new TableCell({
-      width: { size: 34, type: WidthType.PERCENTAGE },
+      width: { size: headerBadgeW, type: WidthType.DXA },
       borders: {
         top: { style: BorderStyle.NONE },
         bottom: { style: BorderStyle.NONE },
@@ -4260,7 +4267,7 @@ export async function downloadWordDoc(
         fill: '1E3A8A',
         type: ShadingType.CLEAR,
       },
-      margins: { top: 160, bottom: 160, left: 100, right: 100 },
+      margins: { top: 140, bottom: 140, left: 100, right: 100 },
       children: [
         new Paragraph({
           alignment: AlignmentType.CENTER,
@@ -4269,7 +4276,7 @@ export async function downloadWordDoc(
             new TextRun({
               text: docBadge,
               bold: true,
-              size: 19,
+              size: 18,
               font: 'Arial',
               color: 'FFFFFF',
             }),
@@ -4280,7 +4287,8 @@ export async function downloadWordDoc(
   )
 
   const eduHeaderTable = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
+    width: { size: totalHeaderWidthDxa, type: WidthType.DXA },
+    columnWidths: headerColWidthsDxa,
     borders: {
       top: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
       bottom: { style: BorderStyle.SINGLE, size: 6, color: 'CBD5E1' },
@@ -4410,8 +4418,8 @@ export async function downloadWordDoc(
           for (const sl of block.sublines) {
             docChildren.push(new Paragraph({
               alignment: AlignmentType.JUSTIFIED,
-              spacing: { before: 0, after: 120, line: 360 },
-              children: parseInlineMarkdownToDocx(sl, { size: 24 }),
+              spacing: { before: 0, after: 120, line: 340 },
+              children: parseInlineMarkdownToDocx(sl, { size: 21 }),
             }))
           }
         }
@@ -4428,10 +4436,10 @@ export async function downloadWordDoc(
           spacing: {
             before: 0,
             after: isAnnex ? 40 : (isSubItem ? 40 : 80),
-            line: 360,
+            line: 340,
           },
           indent: (isSubItem || isPetitorioItem) ? { left: 720 } : undefined,
-          children: parseInlineMarkdownToDocx(block.text, { size: 24 }),
+          children: parseInlineMarkdownToDocx(block.text, { size: 21 }),
         }))
         break
       }
@@ -4441,10 +4449,10 @@ export async function downloadWordDoc(
           docChildren.push(new Paragraph({
             alignment: AlignmentType.JUSTIFIED,
             indent: { left: 720, hanging: 360 },
-            spacing: { before: 0, after: 60, line: 360 },
+            spacing: { before: 0, after: 60, line: 340 },
             children: [
-              new TextRun({ text: '•  ', font: 'Arial', size: 24, bold: true }),
-              ...parseInlineMarkdownToDocx(item, { size: 24 }),
+              new TextRun({ text: '•  ', font: 'Arial', size: 21, bold: true }),
+              ...parseInlineMarkdownToDocx(item, { size: 21 }),
             ],
           }))
         }
@@ -4455,9 +4463,9 @@ export async function downloadWordDoc(
           docChildren.push(new Paragraph({
             alignment: AlignmentType.LEFT,
             indent: { left: 720, hanging: 360 },
-            spacing: { before: 0, after: 60, line: 360 },
+            spacing: { before: 0, after: 60, line: 340 },
             children: [
-              ...parseInlineMarkdownToDocx(item, { size: 24 }),
+              ...parseInlineMarkdownToDocx(item, { size: 21 }),
             ],
           }))
         }
@@ -4722,7 +4730,7 @@ export async function downloadWordDoc(
                     new TextRun({
                       text: cleanHeading(h).toUpperCase(),
                       font: 'Arial',
-                      size: 20, // 10pt
+                      size: 19, // 9.5pt oficial
                       bold: true,
                       color: '0F172A', // Slate-900
                     }),
@@ -4790,7 +4798,7 @@ export async function downloadWordDoc(
                 spacing: { before: 20, after: 20, line: 240 }, // Interlineado simple compacto
                 children: parseInlineMarkdownToDocx(lineStr, {
                   bold: isBold,
-                  size: 19, // 9.5pt legible y optimizado para evitar saltos excesivos de página
+                  size: 18, // 9pt legible y consistente con PDF
                 }),
               })
             })
@@ -4945,9 +4953,9 @@ export async function downloadWordDoc(
           spacing: {
             before: 0,
             after: isDate ? 500 : 120,
-            line: 360,
+            line: 340,
           },
-          children: parseInlineMarkdownToDocx(block.text, { size: 24 }),
+          children: parseInlineMarkdownToDocx(block.text, { size: 21 }),
         }))
         break
       }
@@ -5560,12 +5568,32 @@ export function buildPracticePdfDocument(
 }
 
 // ─── GENERADOR NATIVO PDF OFICIAL A4 (jsPDF) ──────────────────────────────────
+export async function generatePdfDocBlob(
+  filename: string,
+  content: string,
+  title?: string,
+  options?: DocFormatOptions
+): Promise<{ blob: Blob; filename: string }> {
+  const { pdf, downloadFilename } = await buildPdfDocInstance(filename, content, title, options)
+  return { blob: pdf.output('blob'), filename: downloadFilename }
+}
+
 export async function downloadPdfDoc(
   filename: string,
   content: string,
   title?: string,
   options?: DocFormatOptions
 ): Promise<void> {
+  const { pdf, downloadFilename } = await buildPdfDocInstance(filename, content, title, options)
+  pdf.save(downloadFilename)
+}
+
+async function buildPdfDocInstance(
+  filename: string,
+  content: string,
+  title?: string,
+  options?: DocFormatOptions
+): Promise<{ pdf: jsPDF; downloadFilename: string }> {
   const downloadFilename = buildSafeDownloadFilename(filename || title, 'pdf', 'Documento_Pedagogico')
 
   // 1. Detección de Práctica Dirigida / Ficha de Ejercicios en 1 o 2 Columnas para PDF
@@ -5597,8 +5625,7 @@ export async function downloadPdfDoc(
         format: 'a4',
       })
       buildPracticePdfDocument(pdf, parsed, eduMeta, filename || title, layoutChoice)
-      pdf.save(downloadFilename)
-      return
+      return { pdf, downloadFilename }
     }
   }
   const pdf = new jsPDF({
@@ -5846,7 +5873,7 @@ export async function downloadPdfDoc(
           }
         }
         pdf.setFont('helvetica', 'bold')
-        pdf.setFontSize(isAnexo ? 12 : 10.5)
+        pdf.setFontSize(isAnexo ? 13 : 11.5)
         pdf.setTextColor(15, 15, 15)
         const wrappedTitle = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)).toUpperCase(), safeTextWidth)
         wrappedTitle.forEach((wl: string) => {
@@ -5865,7 +5892,7 @@ export async function downloadPdfDoc(
         currentY += 1
 
         pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10)
+        pdf.setFontSize(10.5)
         pdf.setTextColor(30, 30, 30)
         for (const sl of block.sublines) {
           const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(sl)), safeTextWidth)
@@ -5875,7 +5902,7 @@ export async function downloadPdfDoc(
               currentY = 27
             }
             pdf.text(wl, marginLeft, currentY)
-            currentY += 4.8
+            currentY += 5.0
           })
           currentY += 0.8
         }
@@ -5884,7 +5911,7 @@ export async function downloadPdfDoc(
 
       case 'NUMBERED_ITEM': {
         pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10)
+        pdf.setFontSize(10.5)
         pdf.setTextColor(30, 30, 30)
         const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)), safeTextWidth)
         wrapped.forEach((wl: string) => {
@@ -5893,7 +5920,7 @@ export async function downloadPdfDoc(
             currentY = 27
           }
           pdf.text(wl, marginLeft, currentY)
-          currentY += 4.8
+          currentY += 5.0
         })
         currentY += 0.8
         break
@@ -5901,7 +5928,7 @@ export async function downloadPdfDoc(
 
       case 'BULLET': {
         pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10)
+        pdf.setFontSize(10.5)
         pdf.setTextColor(30, 30, 30)
         for (const item of block.items) {
           const cleanItem = sanitizeForPdfText(cleanHeading(item))
@@ -5917,7 +5944,7 @@ export async function downloadPdfDoc(
               pdf.setFont('helvetica', 'normal')
             }
             pdf.text(wl, marginLeft + 6, currentY)
-            currentY += 4.8
+            currentY += 5.0
           })
           currentY += 0.8
         }
@@ -5926,7 +5953,7 @@ export async function downloadPdfDoc(
 
       case 'CHECKBOX_LIST': {
         pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10)
+        pdf.setFontSize(10.5)
         pdf.setTextColor(30, 30, 30)
         for (const item of block.items) {
           const cleanItem = sanitizeForPdfText(item)
@@ -5937,7 +5964,7 @@ export async function downloadPdfDoc(
               currentY = 27
             }
             pdf.text(wl, marginLeft + 3, currentY)
-            currentY += 4.8
+            currentY += 5.0
           })
           currentY += 0.8
         }
@@ -6107,16 +6134,17 @@ export async function downloadPdfDoc(
         const ratios = computePedagogicalTableRatios(numCols, block.headers, block.rows)
         const colWidths = ratios.map(r => contentWidth * r)
 
-        const hasHeaders = block.headers.length > 0
+        const omitHeader = is2Col && (block.headers.length === 0 || block.headers.every(h => /^(?:DATO|DETALLE|CAMPO|PARÁMETRO)?$/i.test(h.trim())))
+        const hasHeaders = block.headers.length > 0 && !omitHeader
         const normalizedHeaders = hasHeaders ? normalizeTableRow(block.headers, numCols) : []
         const headerLinesPerCol = normalizedHeaders.map((h, colIdx) => {
           const w = colWidths[colIdx] || colWidths[0]
           pdf.setFont('helvetica', 'bold')
-          pdf.setFontSize(8.5)
+          pdf.setFontSize(9.0)
           return pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(h)).toUpperCase(), Math.max(10, w - 4))
         })
         const maxHeaderLines = hasHeaders ? Math.max(...headerLinesPerCol.map(l => l.length), 1) : 0
-        const headerRowH = hasHeaders ? Math.max(7.0, maxHeaderLines * 3.6 + 3.0) : 0
+        const headerRowH = hasHeaders ? Math.max(7.5, maxHeaderLines * 3.8 + 3.2) : 0
 
         const tableRowMeta = block.rows.map((rawRow) => {
           if (isBannerTableRow(rawRow, numCols)) {
@@ -6141,14 +6169,14 @@ export async function downloadPdfDoc(
             const isLabelCol = (is2Col && colIdx === 0) || (is4ColKV && (colIdx === 0 || colIdx === 2))
             const isBold = isTotalRow || isLabelCol
             pdf.setFont('helvetica', isBold ? 'bold' : 'normal')
-            pdf.setFontSize(8.0)
+            pdf.setFontSize(8.8)
             const cellFormatted = cell.replace(/<br\s*\/?>/gi, '\n')
             const lines = cellFormatted.split('\n').map(l => cleanCellText(l)).filter(l => l.length > 0)
             const cellText = sanitizeForPdfText(lines.join('\n'))
             return pdf.splitTextToSize(isTotalRow ? cellText.toUpperCase() : cellText, Math.max(8, w - 4))
           })
           const maxLines = Math.max(...cellLinesPerCol.map(l => l.length), 1)
-          const rowH = Math.max(6.0, maxLines * 3.5 + 2.5)
+          const rowH = Math.max(6.5, maxLines * 3.7 + 2.8)
           return {
             isBanner: false as const,
             isTotalRow,
@@ -6170,11 +6198,11 @@ export async function downloadPdfDoc(
             pdf.rect(curX, currentY, w, headerRowH, 'FD')
 
             pdf.setFont('helvetica', 'bold')
-            pdf.setFontSize(8.5)
+            pdf.setFontSize(9.0)
             pdf.setTextColor(15, 23, 42) // Slate-900
 
             lines.forEach((lineText: string, lineIdx: number) => {
-              pdf.text(lineText, curX + 2, currentY + 4.2 + (lineIdx * 3.4))
+              pdf.text(lineText, curX + 2, currentY + 4.4 + (lineIdx * 3.8))
             })
             curX += w
           })
@@ -6235,12 +6263,12 @@ export async function downloadPdfDoc(
             pdf.rect(curX, currentY, w, rMeta.rowH, 'FD')
 
             pdf.setFont('helvetica', isBold ? 'bold' : 'normal')
-            pdf.setFontSize(8.0)
+            pdf.setFontSize(8.8)
             pdf.setTextColor(30, 41, 59)
 
             // Renderizado completo de todas las líneas de la celda pedagógica
             lines.forEach((lineText: string, lineIdx: number) => {
-              pdf.text(lineText, curX + 2, currentY + 3.8 + (lineIdx * 3.4))
+              pdf.text(lineText, curX + 2, currentY + 4.0 + (lineIdx * 3.7))
             })
 
             curX += w
@@ -6376,7 +6404,7 @@ export async function downloadPdfDoc(
           break
         }
         pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(10)
+        pdf.setFontSize(10.5)
         pdf.setTextColor(30, 30, 30)
         const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)), safeTextWidth)
         wrapped.forEach((wl: string) => {
@@ -6385,9 +6413,9 @@ export async function downloadPdfDoc(
             currentY = 27
           }
           pdf.text(wl, marginLeft, currentY)
-          currentY += 4.8
+          currentY += 5.0
         })
-        currentY += 1.2
+        currentY += 1.4
         break
       }
     }
@@ -6400,7 +6428,7 @@ export async function downloadPdfDoc(
     addFooter(p, totalPages)
   }
 
-  pdf.save(downloadFilename)
+  return { pdf, downloadFilename }
 }
 
 // ─── IMPRESIÓN / PDF ───────────────────────────────────────────────────────────

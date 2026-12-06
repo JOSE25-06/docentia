@@ -301,5 +301,7 @@ export interface PedagogicalSessionItem {
   date?: string
   type: 'sesion' | 'rubrica' | 'informe' | 'ficha' | 'unidad'
   content?: string
+  conversationId?: string
+  messageId?: string
 }
 

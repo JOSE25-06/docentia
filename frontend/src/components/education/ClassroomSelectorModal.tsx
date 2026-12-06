@@ -25,9 +25,16 @@ export default function ClassroomSelectorModal() {
     addClassroom,
     deleteClassroom,
     refreshClassrooms,
+    units,
+    sessions,
     isSelectorOpen,
     closeSelector,
   } = useClassroom()
+
+  const hasGeneralFolder = useMemo(
+    () => !activeClassroomId || units.some((u) => !u.classroomId) || sessions.some((s) => !s.classroomId),
+    [activeClassroomId, units, sessions]
+  )
 
   const [isCreating, setIsCreating] = useState(false)
   const [level, setLevel] = useState<'secundaria' | 'primaria'>('secundaria')
@@ -283,6 +290,69 @@ export default function ClassroomSelectorModal() {
                           </div>
                         )
                       })}
+                      {hasGeneralFolder && (
+                        <div
+                          onClick={() => {
+                            setActiveClassroomId('')
+                            closeSelector()
+                          }}
+                          className={`group relative p-4 sm:p-5 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-4 ${
+                            !activeClassroomId
+                              ? 'bg-[#EFF6FF] border-[#1D4ED8] shadow-sm ring-1 ring-blue-500/20'
+                              : 'bg-white hover:bg-[#F8FAFC] border-slate-200 hover:border-[#1D4ED8]/60 hover:shadow-md hover:-translate-y-0.5'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            <div
+                              className={`w-11 h-11 rounded-2xl flex items-center justify-center font-black text-xs flex-shrink-0 transition-all ${
+                                !activeClassroomId
+                                  ? 'bg-[#1D4ED8] text-white shadow-xs'
+                                  : 'bg-[#EFF6FF] border border-blue-200 text-[#1D4ED8]'
+                              }`}
+                            >
+                              GRL
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm font-extrabold text-[#071739] truncate">
+                                  Sin Aula Asignada (General)
+                                </span>
+                                {!activeClassroomId && (
+                                  <span className="text-[10px] bg-[#1D4ED8] text-white font-bold px-2.5 py-0.5 rounded-full flex-shrink-0">
+                                    En uso
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-500 truncate">
+                                <span>Chats y sesiones sin salón específico</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setActiveClassroomId('')
+                              closeSelector()
+                            }}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 flex-shrink-0 ${
+                              !activeClassroomId
+                                ? 'bg-[#1D4ED8] text-white shadow-2xs'
+                                : 'bg-white border border-slate-200 hover:border-[#1D4ED8] hover:bg-[#EFF6FF] text-[#071739]'
+                            }`}
+                          >
+                            {!activeClassroomId ? (
+                              <>
+                                <Check size={13} strokeWidth={3} />
+                                <span>En uso</span>
+                              </>
+                            ) : (
+                              <span>Seleccionar</span>
+                            )}
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
 

@@ -667,7 +667,7 @@ export default function Chat() {
   }, [activeLetterhead, activeClassroom])
 
   const activeClassroomSessions = useMemo(() => {
-    return sessions.filter((s) => s.classroomId === activeClassroom.id)
+    return sessions.filter((s) => (s.classroomId || '') === (activeClassroom.id || ''))
   }, [sessions, activeClassroom.id])
 
   const activeClassroomSessionsCount = activeClassroomSessions.length
@@ -1034,10 +1034,11 @@ export default function Chat() {
     setWorkspaceView('assistant')
     currentConvIdRef.current = conv.id
 
-    // Si la conversación seleccionada pertenece a otra aula, sincronizar el aula sin cerrar este chat
-    if (conv.classroomId && conv.classroomId !== activeClassroom.id) {
-      previousClassroomIdRef.current = conv.classroomId
-      setActiveClassroomId(conv.classroomId)
+    // Si la conversación seleccionada pertenece a otra aula (incluyendo Sin Aula Asignada ''), sincronizar el aula sin cerrar este chat
+    const targetConvClassroomId = conv.classroomId || ''
+    if (targetConvClassroomId !== (activeClassroom.id || '')) {
+      previousClassroomIdRef.current = targetConvClassroomId
+      setActiveClassroomId(targetConvClassroomId)
     }
     setConversationId(conv.id)
 
@@ -2077,10 +2078,11 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
 
             // Registro de continuidad curricular (solo sesiones/documentos formales reales)
             const hasFormalSessionSections = /(?:^|\n)#+\s*(?:I+\.\s*DATOS\s+INFORMATIVOS|SECUENCIA\s+DID[ÁA]CTICA|PROP[ÓO]SITOS\s+DE\s+APRENDIZAJE|ACTIVIDAD\s+L[ÚU]DICA|PUPILETRAS)/im.test(finalText)
+            const hasStructuredPedagogicalHeading = /(?:^|\n)#{1,3}\s+\S/m.test(finalText)
             const shouldSaveToClassroom = Boolean(
               finalText.length >= 250 &&
               !meta.transferTo &&
-              (extractedOnDone.document || hasFormalSessionSections)
+              (extractedOnDone.document || hasFormalSessionSections || hasStructuredPedagogicalHeading)
             )
 
             if (shouldSaveToClassroom) {
@@ -2094,7 +2096,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
 
               localCache.saveClassroomProgression(activeClassroom.id, {
                 lastSessionTitle: detectedTitle,
-                sessionNumber: (sessions.filter((s) => s.classroomId === activeClassroom.id).length || 1) + 1,
+                sessionNumber: (sessions.filter((s) => (s.classroomId || '') === (activeClassroom.id || '')).length || 1) + 1,
                 topic: detectedTitle,
                 area: targetSkill.name,
                 date: new Date().toLocaleDateString('es-PE'),
@@ -2109,7 +2111,9 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                     classroomId: activeClassroom.id,
                     bimester: targetBimester,
                     unitNumber: 1,
-                    title: `Unidad 1: Planificación ${activeClassroom.name}`,
+                    title: activeClassroom.id
+                      ? `Unidad 1: Planificación ${activeClassroom.name}`
+                      : 'Unidad 1: Carpeta Sin Asignar',
                     durationWeeks: 4,
                   })
                   targetUnitId = createdUnit.id
@@ -2136,6 +2140,8 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                   type: sessionKind,
                   content: fullDocContent,
                   date: new Date().toISOString().split('T')[0],
+                  conversationId: finalId,
+                  messageId: assistantMsgId,
                 })
               } catch {}
             }
@@ -2190,14 +2196,15 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
     }
   }
 
-  // Filter conversations con soporte para aula activa, búsqueda y chats fijados (pinned)
+  // Filter conversations con aislamiento estricto por aula/carpeta activa, búsqueda y chats fijados (pinned)
   const filteredConversations = useMemo(() => {
+    const activeId = activeClassroom.id || ''
     const list = conversations.filter((c: CachedConversationItem) => {
       if (historySearch.trim() && !(c.title || '').toLowerCase().includes(historySearch.toLowerCase().trim())) {
         return false
       }
       if (historyClassroomFilter === 'active') {
-        return c.classroomId === activeClassroom.id || !c.classroomId
+        return (c.classroomId || '') === activeId
       }
       return true
     })
@@ -2468,7 +2475,11 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
               <span className="flex items-center gap-2 min-w-0">
                 <School size={14} className="text-sky-300 flex-shrink-0" />
                 <span className="text-xs font-bold text-white truncate group-hover:text-sky-200 transition-colors">
-                  {classrooms.length === 0 ? 'Registrar mi Primer Salón' : `${activeClassroom.grade} "${activeClassroom.section}" · ${activeClassroom.level === 'primaria' ? 'Primaria' : 'Secundaria'}`}
+                  {classrooms.length === 0
+                    ? 'Registrar mi Primer Salón'
+                    : !activeClassroom.id
+                    ? 'Sin Aula Asignada (General)'
+                    : `${activeClassroom.grade} "${activeClassroom.section}" · ${activeClassroom.level === 'primaria' ? 'Primaria' : 'Secundaria'}`}
                 </span>
               </span>
               <span className="text-[10px] font-semibold text-sky-300 group-hover:text-white flex-shrink-0">
@@ -2577,9 +2588,13 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                       ? 'bg-[#1D4ED8] text-white'
                       : 'text-slate-300 hover:text-white'
                   }`}
-                  title={`Ver chats de ${activeClassroom.grade} "${activeClassroom.section}"`}
+                  title={
+                    activeClassroom.id
+                      ? `Ver chats de ${activeClassroom.grade} "${activeClassroom.section}"`
+                      : 'Ver chats de Carpeta Sin Asignar (General)'
+                  }
                 >
-                  {activeClassroom.grade}
+                  {activeClassroom.id ? activeClassroom.grade : 'Sin aula'}
                 </button>
                 <button
                   type="button"
@@ -2665,7 +2680,16 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                         className="w-full text-xs px-1.5 py-0.5 bg-[#061534] text-white border border-blue-300 rounded outline-none"
                       />
                     ) : (
-                      <span className="truncate text-xs">{getCleanTitle(conv.title)}</span>
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate text-xs">{getCleanTitle(conv.title)}</span>
+                        {historyClassroomFilter === 'all' && (
+                          <span className={`block truncate text-[10px] mt-0.5 ${isSelected ? 'text-sky-200' : 'text-slate-400'}`}>
+                            {conv.classroomId
+                              ? classrooms.find((c) => c.id === conv.classroomId)?.name || 'Salón guardado'
+                              : 'Sin Aula Asignada'}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
 

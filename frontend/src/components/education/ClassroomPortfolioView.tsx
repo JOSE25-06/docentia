@@ -193,7 +193,7 @@ export default function ClassroomPortfolioView({
       : getUnitsForClassroom(activeClassroom.id, selectedBimester)
 
   const allClassroomSessions = useMemo(
-    () => sessions.filter((s) => s.classroomId === activeClassroom.id),
+    () => sessions.filter((s) => (s.classroomId || '') === (activeClassroom.id || '')),
     [sessions, activeClassroom.id]
   )
 
@@ -280,8 +280,9 @@ export default function ClassroomPortfolioView({
   const handleConfirmTargetDelete = () => {
     if (!confirmTarget) return
     if (confirmTarget.kind === 'folder') {
-      const targetUnits = units.filter((u) => u.classroomId === confirmTarget.id)
-      const targetSessions = sessions.filter((s) => s.classroomId === confirmTarget.id)
+      const targetId = confirmTarget.id || ''
+      const targetUnits = units.filter((u) => (u.classroomId || '') === targetId)
+      const targetSessions = sessions.filter((s) => (s.classroomId || '') === targetId)
       targetUnits.forEach((u) => deleteUnit(u.id))
       targetSessions.forEach((s) => deleteSession(s.id))
       toast.success(`Carpeta "${confirmTarget.title}" vaciada (${targetSessions.length} documento(s) eliminados).`)
@@ -770,9 +771,17 @@ export default function ClassroomPortfolioView({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border bg-[#EFF6FF] text-[#1D4ED8] border-blue-200">
-                      Carpeta General
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border bg-[#EFF6FF] text-[#1D4ED8] border-blue-200">
+                        Sin Asignar · General
+                      </span>
+                      {!activeClassroom.id && (
+                        <span className="text-[10px] bg-[#1D4ED8] text-white font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <CheckCircle2 size={10} />
+                          ACTIVA
+                        </span>
+                      )}
+                    </div>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -780,11 +789,11 @@ export default function ClassroomPortfolioView({
                         setConfirmTarget({
                           kind: 'folder',
                           id: '',
-                          title: 'Carpeta General (Sin Salón)',
+                          title: 'Carpeta Sin Asignar (General)',
                         })
                       }}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer flex-shrink-0"
-                      title="Vaciar y eliminar todos los documentos de la Carpeta General"
+                      title="Vaciar y eliminar todos los documentos de la Carpeta Sin Asignar"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -796,10 +805,10 @@ export default function ClassroomPortfolioView({
                     </div>
                     <div className="min-w-0 flex-1">
                       <h3 className="text-base font-bold text-[#071739] leading-snug group-hover:text-[#1D4ED8] transition-colors">
-                        Carpeta Docente General
+                        Carpeta Sin Asignar
                       </h3>
                       <p className="text-[11px] text-slate-500 mt-0.5">
-                        Sesiones y documentos sin salón asignado
+                        Sesiones y chats creados sin salón asignado
                       </p>
                     </div>
                   </div>
@@ -933,9 +942,9 @@ export default function ClassroomPortfolioView({
             </div>
 
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#071739] flex items-center gap-2.5 flex-wrap">
-              <span>{activeClassroom.name}</span>
+              <span>{activeClassroom.id ? activeClassroom.name : 'Carpeta Sin Asignar (General)'}</span>
               <span className="text-xs px-2.5 py-0.5 rounded-full font-bold bg-[#EFF6FF] border border-blue-200 text-[#1D4ED8] capitalize">
-                {activeClassroom.level}
+                {activeClassroom.id ? activeClassroom.level : 'Sin salón'}
               </span>
             </h1>
 

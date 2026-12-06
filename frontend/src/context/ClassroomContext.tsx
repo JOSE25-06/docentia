@@ -10,6 +10,7 @@ const STORAGE_KEY_PERIOD = 'skull_active_period'
 const STORAGE_KEY_REGIME = 'skull_period_regime'
 const STORAGE_KEY_UNITS = 'skull_pedagogical_units'
 const STORAGE_KEY_SESSIONS = 'skull_pedagogical_sessions'
+const GENERAL_CLASSROOM_SENTINEL = '__GENERAL__'
 
 export const getStorageKey = (baseKey: string, userId?: string | null): string => {
   return userId ? `${baseKey}_${userId}` : `${baseKey}_guest`
@@ -219,6 +220,7 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
         const deletedStored = localStorage.getItem(keyDeleted)
         const deletedIds: string[] = deletedStored ? JSON.parse(deletedStored) : []
         const stored = localStorage.getItem(keyActive)
+        if (stored === GENERAL_CLASSROOM_SENTINEL) return ''
         if (stored && !deletedIds.includes(stored) && !stored.match(/^aula-[1-4]$/)) return stored
         return ''
       }
@@ -324,7 +326,9 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
         }
 
         const storedActive = localStorage.getItem(keyActive)
-        if (storedActive && !deletedIds.includes(storedActive) && (!userId || !storedActive.match(/^aula-[1-4]$/))) {
+        if (storedActive === GENERAL_CLASSROOM_SENTINEL) {
+          setActiveClassroomIdState('')
+        } else if (storedActive && !deletedIds.includes(storedActive) && (!userId || !storedActive.match(/^aula-[1-4]$/))) {
           setActiveClassroomIdState(storedActive)
         } else {
           setActiveClassroomIdState('')
@@ -373,8 +377,10 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
             localStorage.setItem(keyDeleted, JSON.stringify(deletedIds))
           } catch {}
 
+          let hydratedClassrooms: Classroom[] = []
           if (Array.isArray(remote.classrooms) && remote.classrooms.length > 0) {
             const sanitized = sanitizeUserClassrooms(remote.classrooms, true).filter((c: Classroom) => c && c.id && !deletedIds.includes(c.id))
+            hydratedClassrooms = sanitized
             setClassrooms(sanitized)
             try { localStorage.setItem(keyClassrooms, JSON.stringify(sanitized)) } catch {}
           } else {
@@ -382,12 +388,26 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
             try { localStorage.setItem(keyClassrooms, JSON.stringify([])) } catch {}
           }
 
-          if (typeof remote.activeClassroomId === 'string' && remote.activeClassroomId && !deletedIds.includes(remote.activeClassroomId) && !remote.activeClassroomId.match(/^aula-[1-4]$/)) {
+          if (remote.activeClassroomId === GENERAL_CLASSROOM_SENTINEL) {
+            setActiveClassroomIdState('')
+            try { localStorage.setItem(keyActive, GENERAL_CLASSROOM_SENTINEL) } catch {}
+          } else if (
+            typeof remote.activeClassroomId === 'string' &&
+            remote.activeClassroomId &&
+            !deletedIds.includes(remote.activeClassroomId) &&
+            !remote.activeClassroomId.match(/^aula-[1-4]$/) &&
+            hydratedClassrooms.some((c) => c.id === remote.activeClassroomId)
+          ) {
             setActiveClassroomIdState(remote.activeClassroomId)
             try { localStorage.setItem(keyActive, remote.activeClassroomId) } catch {}
+          } else if (hydratedClassrooms.length > 0 && localStorage.getItem(keyActive) !== GENERAL_CLASSROOM_SENTINEL) {
+            setActiveClassroomIdState(hydratedClassrooms[0].id)
+            try { localStorage.setItem(keyActive, hydratedClassrooms[0].id) } catch {}
           } else {
             setActiveClassroomIdState('')
-            try { localStorage.removeItem(keyActive) } catch {}
+            try {
+              localStorage.setItem(keyActive, hydratedClassrooms.length > 0 ? GENERAL_CLASSROOM_SENTINEL : '')
+            } catch {}
           }
 
           if (remote.activePeriod && ['B0', 'B1', 'B2', 'B3', 'B4', 'T1', 'T2', 'T3', 'TRIMESTRAL', 'LIBRE'].includes(remote.activePeriod)) {
@@ -468,7 +488,7 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
 
       api.account.saveWorkspace({
         classrooms,
-        activeClassroomId,
+        activeClassroomId: activeClassroomId || (classrooms.length > 0 ? GENERAL_CLASSROOM_SENTINEL : ''),
         activePeriod,
         units,
         sessions,
@@ -495,28 +515,35 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
+      const keyActive = getStorageKey(STORAGE_KEY_ACTIVE, user?.id)
       if (activeClassroomId) {
-        localStorage.setItem(getStorageKey(STORAGE_KEY_ACTIVE, user?.id), activeClassroomId)
+        localStorage.setItem(keyActive, activeClassroomId)
+      } else if (classrooms.length > 0) {
+        localStorage.setItem(keyActive, GENERAL_CLASSROOM_SENTINEL)
       } else {
-        localStorage.removeItem(getStorageKey(STORAGE_KEY_ACTIVE, user?.id))
+        localStorage.removeItem(keyActive)
       }
     } catch {}
-  }, [activeClassroomId, user?.id])
+  }, [activeClassroomId, classrooms.length, user?.id])
 
+  const unitsRef = useRef<PedagogicalUnit[]>(units)
+  const sessionsRef = useRef<PedagogicalSessionItem[]>(sessions)
   useEffect(() => {
+    unitsRef.current = units
     try {
       localStorage.setItem(getStorageKey(STORAGE_KEY_UNITS, user?.id), JSON.stringify(units))
     } catch {}
   }, [units, user?.id])
 
   useEffect(() => {
+    sessionsRef.current = sessions
     try {
       localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(sessions))
     } catch {}
   }, [sessions, user?.id])
 
   const activeClassroom: Classroom =
-    (classrooms.length > 0
+    (activeClassroomId && classrooms.length > 0
       ? classrooms.find((c) => c.id === activeClassroomId) || classrooms[0]
       : null) || {
       id: '',
@@ -532,6 +559,16 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
 
   const setActiveClassroomId = (id: string) => {
     setActiveClassroomIdState(id)
+    try {
+      const keyActive = getStorageKey(STORAGE_KEY_ACTIVE, user?.id)
+      if (id) {
+        localStorage.setItem(keyActive, id)
+      } else if (classrooms.length > 0) {
+        localStorage.setItem(keyActive, GENERAL_CLASSROOM_SENTINEL)
+      } else {
+        localStorage.removeItem(keyActive)
+      }
+    } catch {}
   }
 
   const addClassroom = (data: Omit<Classroom, 'id'>): Classroom => {
@@ -640,7 +677,9 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
       }
 
       const storedActive = localStorage.getItem(keyActive)
-      if (storedActive && !deletedIds.includes(storedActive)) {
+      if (storedActive === GENERAL_CLASSROOM_SENTINEL) {
+        setActiveClassroomIdState('')
+      } else if (storedActive && !deletedIds.includes(storedActive)) {
         setActiveClassroomIdState(storedActive)
       } else if (!storedActive && classrooms.length > 0) {
         setActiveClassroomIdState(classrooms[0].id)
@@ -696,8 +735,9 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
 
   // Portfolio queries & operations
   const getUnitsForClassroom = (classroomId: string, bimester?: BimesterId) => {
+    const targetId = classroomId || ''
     return units
-      .filter((u) => u.classroomId === classroomId && (!bimester || u.bimester === bimester))
+      .filter((u) => (u.classroomId || '') === targetId && (!bimester || u.bimester === bimester))
       .sort((a, b) => a.unitNumber - b.unitNumber)
   }
 
@@ -706,48 +746,87 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
   }
 
   const addUnit = (data: Omit<PedagogicalUnit, 'id'>): PedagogicalUnit => {
+    const normClassroomId = data.classroomId || ''
+    const normTitle = (data.title || '').trim().toLowerCase()
+    const existing = unitsRef.current.find(
+      (u) =>
+        (u.classroomId || '') === normClassroomId &&
+        u.bimester === data.bimester &&
+        (u.unitNumber === data.unitNumber || (normTitle && u.title.trim().toLowerCase() === normTitle))
+    )
+    if (existing) {
+      return existing
+    }
+
     const newUnit: PedagogicalUnit = {
       ...data,
+      classroomId: normClassroomId,
       id: 'unit_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     }
-    setUnits((prev) => [...prev, newUnit])
+    const nextUnits = [...unitsRef.current, newUnit]
+    unitsRef.current = nextUnits
+    setUnits(nextUnits)
+    try {
+      localStorage.setItem(getStorageKey(STORAGE_KEY_UNITS, user?.id), JSON.stringify(nextUnits))
+    } catch {}
     return newUnit
   }
 
   const addSession = (data: Omit<PedagogicalSessionItem, 'id'>): PedagogicalSessionItem => {
+    const normClassroomId = data.classroomId || ''
+    const normTitle = (data.title || '').trim().toLowerCase()
+    const existing = sessionsRef.current.find(
+      (s) =>
+        (s.classroomId || '') === normClassroomId &&
+        ((data.messageId && s.messageId === data.messageId) ||
+          (data.conversationId && s.conversationId === data.conversationId && s.title.trim().toLowerCase() === normTitle) ||
+          (normTitle && s.title.trim().toLowerCase() === normTitle && s.date === data.date && s.type === data.type))
+    )
+    if (existing) {
+      const mergedSession: PedagogicalSessionItem = { ...existing, ...data, id: existing.id, classroomId: normClassroomId }
+      const nextSessions = sessionsRef.current.map((s) => (s.id === existing.id ? mergedSession : s))
+      sessionsRef.current = nextSessions
+      setSessions(nextSessions)
+      try {
+        localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(nextSessions))
+      } catch {}
+      return mergedSession
+    }
+
     const newSession: PedagogicalSessionItem = {
       ...data,
+      classroomId: normClassroomId,
       id: 'sess_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     }
-    setSessions((prev) => [...prev, newSession])
+    const nextSessions = [...sessionsRef.current, newSession]
+    sessionsRef.current = nextSessions
+    setSessions(nextSessions)
+    try {
+      localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(nextSessions))
+    } catch {}
     return newSession
   }
 
   const deleteUnit = (unitId: string) => {
-    setUnits((prev) => {
-      const updated = prev.filter((u) => u.id !== unitId)
-      try {
-        localStorage.setItem(getStorageKey(STORAGE_KEY_UNITS, user?.id), JSON.stringify(updated))
-      } catch {}
-      return updated
-    })
-    setSessions((prev) => {
-      const updated = prev.filter((s) => s.unitId !== unitId)
-      try {
-        localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(updated))
-      } catch {}
-      return updated
-    })
+    const nextUnits = unitsRef.current.filter((u) => u.id !== unitId)
+    const nextSessions = sessionsRef.current.filter((s) => s.unitId !== unitId)
+    unitsRef.current = nextUnits
+    sessionsRef.current = nextSessions
+    setUnits(nextUnits)
+    setSessions(nextSessions)
+    try {
+      localStorage.setItem(getStorageKey(STORAGE_KEY_UNITS, user?.id), JSON.stringify(nextUnits))
+      localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(nextSessions))
+    } catch {}
   }
 
   const deleteSession = (sessionId: string) => {
-    setSessions((prev) => {
-      const updated = prev.filter((s) => s.id !== sessionId)
-      try {
-        localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(updated))
-      } catch {}
-      return updated
-    })
+    const nextSessions = sessionsRef.current.filter((s) => s.id !== sessionId)
+    sessionsRef.current = nextSessions
+    setSessions(nextSessions)
+    try {
+      localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(nextSessions))
+    } catch {}
   }
 
   return (

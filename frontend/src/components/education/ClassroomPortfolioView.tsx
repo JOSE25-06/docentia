@@ -41,10 +41,13 @@ import CustomSelect from '@/components/ui/CustomSelect'
 import { useAuth } from '@/context/AuthContext'
 import { toast } from 'sonner'
 import type { BimesterId, PedagogicalSessionItem, PedagogicalUnit, Classroom } from '@/types'
+import type { CachedConversationItem } from '@/lib/localCache'
 
 interface ClassroomPortfolioViewProps {
   onOpenChatWithPrompt?: (agentId: string, promptText: string, autoSend?: boolean) => void
   onOpenConversation?: (conversationId: string) => void
+  onDeleteConversation?: (conversationId: string) => void
+  conversations?: CachedConversationItem[]
   onBackToAssistant?: () => void
   initialView?: 'grid' | 'detail'
 }
@@ -52,6 +55,8 @@ interface ClassroomPortfolioViewProps {
 export default function ClassroomPortfolioView({
   onOpenChatWithPrompt,
   onOpenConversation,
+  onDeleteConversation,
+  conversations = [],
   onBackToAssistant,
   initialView = 'grid',
 }: ClassroomPortfolioViewProps = {}) {
@@ -80,7 +85,7 @@ export default function ClassroomPortfolioView({
 
   const [viewMode, setViewMode] = useState<'grid' | 'detail'>(initialView)
   const [classroomToDelete, setClassroomToDelete] = useState<Classroom | null>(null)
-  const [confirmTarget, setConfirmTarget] = useState<{ kind: 'unit' | 'session' | 'folder'; id: string; title: string } | null>(null)
+  const [confirmTarget, setConfirmTarget] = useState<{ kind: 'unit' | 'session' | 'folder' | 'conversation'; id: string; title: string } | null>(null)
 
   const activePeriodsList = useMemo(() => {
     return periodRegime === 'trimestral' ? TRIMESTERS : BIMESTERS
@@ -229,6 +234,56 @@ export default function ClassroomPortfolioView({
     [sessions, classroomIdSet]
   )
 
+  const getUnlinkedConversationsForClassroom = useMemo(() => {
+    return (targetClassroomId: string): CachedConversationItem[] => {
+      const normTarget = targetClassroomId || ''
+      const scopedSessions =
+        normTarget === ''
+          ? generalSessions
+          : sessions.filter((s) => (s.classroomId || '') === normTarget)
+
+      const linkedConvIds = new Set(
+        scopedSessions.map((s) => s.conversationId).filter((id): id is string => Boolean(id))
+      )
+      const linkedTitles = scopedSessions
+        .map((s) => (s.title || '').trim().toLowerCase().slice(0, 26))
+        .filter((t) => t.length >= 6)
+
+      return conversations.filter((conv) => {
+        const convClassroom = conv.classroomId || ''
+        const belongsToTarget =
+          normTarget === ''
+            ? !convClassroom || !classroomIdSet.has(convClassroom)
+            : convClassroom === normTarget
+        if (!belongsToTarget) return false
+        if (linkedConvIds.has(conv.id)) return false
+        const convTitle = (conv.title || '').trim().toLowerCase()
+        if (convTitle.length >= 6 && linkedTitles.some((lt) => convTitle.includes(lt) || lt.includes(convTitle.slice(0, 26)))) {
+          return false
+        }
+        return true
+      })
+    }
+  }, [conversations, sessions, generalSessions, classroomIdSet])
+
+  const activeUnlinkedConversations = useMemo(
+    () => getUnlinkedConversationsForClassroom(activeClassroom.id),
+    [getUnlinkedConversationsForClassroom, activeClassroom.id]
+  )
+
+  const generalUnlinkedConversations = useMemo(
+    () => getUnlinkedConversationsForClassroom(''),
+    [getUnlinkedConversationsForClassroom]
+  )
+
+  const totalPortfolioMessagesCount = useMemo(() => {
+    const classroomUnlinked = classrooms.reduce(
+      (acc, c) => acc + getUnlinkedConversationsForClassroom(c.id).length,
+      0
+    )
+    return sessions.length + classroomUnlinked + generalUnlinkedConversations.length
+  }, [sessions.length, classrooms, getUnlinkedConversationsForClassroom, generalUnlinkedConversations.length])
+
   const normalizedSearch = searchQuery.trim().toLowerCase()
   const hasActiveFilters = Boolean(normalizedSearch) || filterArea !== 'ALL' || filterType !== 'ALL'
 
@@ -299,11 +354,14 @@ export default function ClassroomPortfolioView({
     if (confirmTarget.kind === 'folder') {
       const removedCount = emptyClassroomFolders(confirmTarget.id || '')
       toast.success(
-        `Carpetas de "${confirmTarget.title}" vaciadas (${removedCount} documento(s) y chats vinculados eliminados; el salón se mantiene).`
+        `Carpetas y mensajes de "${confirmTarget.title}" eliminados (${removedCount} documento(s) y sus chats; el salón se mantiene).`
       )
     } else if (confirmTarget.kind === 'unit') {
       deleteUnit(confirmTarget.id)
       toast.success(`Carpeta "${confirmTarget.title}" y sus mensajes eliminados (el salón se mantiene intacto).`)
+    } else if (confirmTarget.kind === 'conversation') {
+      onDeleteConversation?.(confirmTarget.id)
+      toast.success(`Mensaje "${confirmTarget.title}" eliminado del salón y de Recientes.`)
     } else {
       deleteSession(confirmTarget.id)
       toast.success(`Documento "${confirmTarget.title}" eliminado.`)
@@ -563,8 +621,8 @@ export default function ClassroomPortfolioView({
     }
   }
 
-  // Si el docente no tiene salones NI materiales guardados, mostrar bienvenida limpia
-  if (classrooms.length === 0 && sessions.length === 0 && units.length === 0) {
+  // Si el docente no tiene salones NI materiales/mensajes guardados, mostrar bienvenida limpia
+  if (classrooms.length === 0 && sessions.length === 0 && units.length === 0 && generalUnlinkedConversations.length === 0) {
     return (
       <div className="max-w-2xl w-full mx-auto py-10 px-4 text-center space-y-4">
         {onBackToAssistant && (
@@ -620,7 +678,7 @@ export default function ClassroomPortfolioView({
                   Mis Salones
                 </h1>
                 {(() => {
-                  const hasGen = generalSessions.length > 0 || generalUnits.length > 0
+                  const hasGen = generalSessions.length > 0 || generalUnits.length > 0 || generalUnlinkedConversations.length > 0
                   const salonCount = classrooms.length + (hasGen ? 1 : 0)
                   return (
                     <>
@@ -628,7 +686,7 @@ export default function ClassroomPortfolioView({
                         {salonCount} {salonCount === 1 ? 'salón' : 'salones'}
                       </span>
                       <span className="text-[10px] bg-slate-100 text-slate-600 font-bold px-2.5 py-0.5 rounded-full border border-slate-200">
-                        {units.length} {units.length === 1 ? 'carpeta' : 'carpetas'} · {sessions.length} {sessions.length === 1 ? 'mensaje' : 'mensajes'}
+                        {units.length} {units.length === 1 ? 'carpeta' : 'carpetas'} · {totalPortfolioMessagesCount} {totalPortfolioMessagesCount === 1 ? 'mensaje' : 'mensajes'}
                       </span>
                     </>
                   )
@@ -663,7 +721,7 @@ export default function ClassroomPortfolioView({
         </div>
 
         {/* Grilla de Tarjetas de Aulas o Estado Vacío */}
-        {sortedClassrooms.length === 0 && generalSessions.length === 0 && generalUnits.length === 0 ? (
+        {sortedClassrooms.length === 0 && generalSessions.length === 0 && generalUnits.length === 0 && generalUnlinkedConversations.length === 0 ? (
           <div className="bg-white border-2 border-dashed border-slate-200 rounded-3xl p-8 sm:p-12 text-center max-w-xl mx-auto shadow-sm my-4">
             <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 text-[#1D4ED8] flex items-center justify-center mx-auto mb-4">
               <School size={32} />
@@ -688,7 +746,9 @@ export default function ClassroomPortfolioView({
             {sortedClassrooms.map((c) => {
               const isActive = c.id === activeClassroom.id
               const classroomUnits = getUnitsForClassroom(c.id)
-              const totalSessions = classroomUnits.reduce((acc, u) => acc + getSessionsForUnit(u.id).length, 0)
+              const classroomSessionsCount = sessions.filter((s) => (s.classroomId || '') === c.id).length
+              const classroomUnlinkedCount = getUnlinkedConversationsForClassroom(c.id).length
+              const totalSessions = classroomSessionsCount + classroomUnlinkedCount
 
               return (
                 <div
@@ -785,8 +845,8 @@ export default function ClassroomPortfolioView({
               )
             })}
 
-            {/* Carpeta General (documentos guardados sin salón asignado) */}
-            {(generalSessions.length > 0 || generalUnits.length > 0) && (
+            {/* Salón General (mensajes o documentos guardados sin salón asignado) */}
+            {(generalSessions.length > 0 || generalUnits.length > 0 || generalUnlinkedConversations.length > 0) && (
               <div
                 onClick={() => {
                   setActiveClassroomId('')
@@ -848,8 +908,8 @@ export default function ClassroomPortfolioView({
                       <p className="text-[10px] text-slate-500">{generalUnits.length === 1 ? 'Carpeta (Unidad)' : 'Carpetas (Unidades)'}</p>
                     </div>
                     <div>
-                      <p className="text-xs font-bold text-[#1D4ED8]">{generalSessions.length}</p>
-                      <p className="text-[10px] text-slate-500">{generalSessions.length === 1 ? 'Mensaje / Doc' : 'Mensajes / Docs'}</p>
+                      <p className="text-xs font-bold text-[#1D4ED8]">{generalSessions.length + generalUnlinkedConversations.length}</p>
+                      <p className="text-[10px] text-slate-500">{(generalSessions.length + generalUnlinkedConversations.length) === 1 ? 'Mensaje / Doc' : 'Mensajes / Docs'}</p>
                     </div>
                   </div>
                 </div>
@@ -922,7 +982,7 @@ export default function ClassroomPortfolioView({
           >
             <School size={14} className="text-[#1D4ED8]" />
             <span>
-              Todos los Salones ({classrooms.length + (generalSessions.length > 0 || generalUnits.length > 0 ? 1 : 0)})
+              Todos los Salones ({classrooms.length + (generalSessions.length > 0 || generalUnits.length > 0 || generalUnlinkedConversations.length > 0 ? 1 : 0)})
             </span>
           </button>
           {classrooms.length === 0 && (
@@ -937,7 +997,7 @@ export default function ClassroomPortfolioView({
           )}
         </div>
 
-        {(allClassroomUnits.length > 0 || allClassroomSessions.length > 0) && (
+        {(allClassroomUnits.length > 0 || allClassroomSessions.length > 0 || activeUnlinkedConversations.length > 0) && (
           <button
             type="button"
             onClick={() =>
@@ -951,7 +1011,9 @@ export default function ClassroomPortfolioView({
             title="Eliminar todas las carpetas y mensajes de este salón (sin borrar el salón)"
           >
             <Trash2 size={13} />
-            <span>Vaciar carpetas ({allClassroomUnits.length})</span>
+            <span>
+              Vaciar salón ({allClassroomSessions.length + activeUnlinkedConversations.length})
+            </span>
           </button>
         )}
       </div>
@@ -1288,7 +1350,7 @@ export default function ClassroomPortfolioView({
       )}
 
       {/* 3. Units & Sessions List for the Active Classroom */}
-      {currentUnits.length === 0 && orphanClassroomSessions.length === 0 ? (
+      {currentUnits.length === 0 && orphanClassroomSessions.length === 0 && activeUnlinkedConversations.length === 0 ? (
         <div className="text-center py-14 px-6 bg-white rounded-2xl border border-dashed border-slate-300 max-w-lg mx-auto shadow-2xs">
           <div className="w-14 h-14 rounded-2xl bg-[#EFF6FF] border border-blue-200 text-[#1D4ED8] flex items-center justify-center mx-auto mb-3">
             <FolderOpen size={26} />
@@ -1310,7 +1372,7 @@ export default function ClassroomPortfolioView({
             <span>Crear Unidad 1 en este Periodo</span>
           </button>
         </div>
-      ) : filteredUnitsData.length === 0 && orphanClassroomSessions.length === 0 ? (
+      ) : filteredUnitsData.length === 0 && orphanClassroomSessions.length === 0 && activeUnlinkedConversations.length === 0 ? (
         <div className="text-center py-12 px-6 bg-white rounded-2xl border border-dashed border-slate-300 max-w-lg mx-auto shadow-2xs">
           <p className="text-sm font-semibold text-[#071739] mb-1">
             No encontramos materiales con esos filtros
@@ -1624,6 +1686,81 @@ export default function ClassroomPortfolioView({
                     </div>
                   )
                 })}
+              </div>
+            </div>
+          )}
+
+          {activeUnlinkedConversations.length > 0 && (
+            <div className="bg-white rounded-2xl border border-blue-200/80 shadow-card-premium overflow-hidden">
+              <div className="p-4 sm:p-5 flex items-center justify-between gap-3 border-b border-slate-200 bg-[#EFF6FF]/60 flex-wrap">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border bg-white border-blue-200 text-[#1D4ED8]">
+                    <MessageSquare size={18} />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-base font-bold text-[#071739]">
+                      Mensajes del Salón sin Carpeta ({activeUnlinkedConversations.length})
+                    </h3>
+                    <p className="text-xs text-slate-600">
+                      Consultas realizadas en este salón que aún no están dentro de una carpeta (unidad).
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsUnidadZero(false)
+                    setCreateUnitOpen(true)
+                  }}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-[#1D4ED8] hover:bg-[#1E40AF] text-white transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus size={13} />
+                  <span>Nueva Carpeta (Unidad)</span>
+                </button>
+              </div>
+              <div className="p-4 sm:p-5 bg-[#F8FAFC] space-y-2.5">
+                {activeUnlinkedConversations.map((conv) => (
+                  <div
+                    key={conv.id}
+                    className="p-3 sm:p-3.5 rounded-xl bg-white border border-slate-200 hover:border-[#2563EB] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="w-8 h-8 rounded-full border border-blue-200 flex-shrink-0 bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
+                        <MessageSquare size={14} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <span className="text-[10px] font-bold text-[#1D4ED8] bg-[#EFF6FF] px-2 py-0.5 rounded border border-blue-200">
+                          Chat del salón
+                        </span>
+                        <p className="text-xs font-bold text-[#071739] mt-1 truncate">{conv.title}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (onOpenConversation) {
+                            onOpenConversation(conv.id)
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-blue-200 transition-all flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <MessageSquare size={13} />
+                        <span>Ir al Chat</span>
+                      </button>
+                      {onDeleteConversation && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmTarget({ kind: 'conversation', id: conv.id, title: conv.title })}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                          title="Eliminar mensaje del salón y de Recientes"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
@@ -2076,6 +2213,8 @@ export default function ClassroomPortfolioView({
             ? '¿Vaciar todas las carpetas de este salón?'
             : confirmTarget?.kind === 'unit'
             ? '¿Eliminar esta carpeta completa?'
+            : confirmTarget?.kind === 'conversation'
+            ? '¿Eliminar este mensaje?'
             : '¿Eliminar este documento?'
         }
         description={
@@ -2083,6 +2222,8 @@ export default function ClassroomPortfolioView({
             ? `Se eliminarán todas las carpetas (unidades), sus documentos y los chats asociados en Recientes para "${confirmTarget.title}". El salón seguirá intacto.`
             : confirmTarget?.kind === 'unit'
             ? `Se eliminará la carpeta "${confirmTarget.title}", todos sus mensajes/documentos y sus chats asociados en Recientes. El salón permanecerá intacto.`
+            : confirmTarget?.kind === 'conversation'
+            ? `Se eliminará el mensaje "${confirmTarget.title}" de este salón y de Recientes.`
             : `Se eliminará "${confirmTarget?.title || ''}" de esta carpeta.`
         }
         confirmLabel="Sí, eliminar"

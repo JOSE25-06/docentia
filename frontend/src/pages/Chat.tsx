@@ -690,9 +690,12 @@ export default function Chat() {
   const activeClassroomSessionsCount = activeClassroomSessions.length
   const totalPortfolioSessionsCount = sessions.length
   const totalSalonsCount = useMemo(() => {
-    const hasGeneral = units.some((u) => !u.classroomId) || sessions.some((s) => !s.classroomId)
+    const hasGeneral =
+      units.some((u) => !u.classroomId) ||
+      sessions.some((s) => !s.classroomId) ||
+      conversations.some((c) => !c.classroomId)
     return classrooms.length + (hasGeneral ? 1 : 0)
-  }, [classrooms.length, units, sessions])
+  }, [classrooms.length, units, sessions, conversations])
 
   const areaCompetencies = useMemo(() => {
     return getCnebAreaCompetencies(activeSkill.id)
@@ -1511,10 +1514,7 @@ Incluye además un banco de 5 comentarios breves listos para copiar en las libre
     setConvToDelete(conv)
   }
 
-  const handleConfirmDeleteConversation = async () => {
-    if (!convToDelete) return
-    const id = convToDelete.id
-    // Invalidar cualquier loadConversations en vuelo para evitar que resucite el chat eliminado
+  const deleteConversationById = async (id: string) => {
     loadConvsSeqRef.current += 1
     localCache.markConversationDeleted(currentUserId, id)
     localCache.removeConversation(currentUserId, id)
@@ -1525,12 +1525,18 @@ Incluye además un banco de 5 comentarios breves listos para copiar en las libre
     if (conversationId === id || currentConvIdRef.current === id) {
       handleNewConsultation()
     }
-    setConvToDelete(null)
     try {
       await api.conversations.delete(id)
     } catch {
       // El tombstone en localCache bloquea la resurrección y reintentará borrarlo en la siguiente sincronización
     }
+  }
+
+  const handleConfirmDeleteConversation = async () => {
+    if (!convToDelete) return
+    const id = convToDelete.id
+    setConvToDelete(null)
+    await deleteConversationById(id)
   }
 
   const handleTogglePin = (conv: CachedConversationItem, e: React.MouseEvent) => {
@@ -2894,6 +2900,8 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
           {workspaceView === 'portfolio' ? (
             <ClassroomPortfolioView
               initialView="grid"
+              conversations={conversations}
+              onDeleteConversation={deleteConversationById}
               onOpenChatWithPrompt={handleOpenPortfolioItemInChat}
               onOpenConversation={(convId) => {
                 const found =

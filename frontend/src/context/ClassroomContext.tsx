@@ -477,7 +477,7 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
       }).catch((err) => {
         console.warn('[ClassroomContext] Workspace sync deferred:', err?.message)
       })
-    }, 1200)
+    }, 350)
 
     return () => {
       if (syncTimerRef.current) {
@@ -724,12 +724,30 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
   }
 
   const deleteUnit = (unitId: string) => {
-    setUnits((prev) => prev.filter((u) => u.id !== unitId))
-    setSessions((prev) => prev.filter((s) => s.unitId !== unitId))
+    setUnits((prev) => {
+      const updated = prev.filter((u) => u.id !== unitId)
+      try {
+        localStorage.setItem(getStorageKey(STORAGE_KEY_UNITS, user?.id), JSON.stringify(updated))
+      } catch {}
+      return updated
+    })
+    setSessions((prev) => {
+      const updated = prev.filter((s) => s.unitId !== unitId)
+      try {
+        localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(updated))
+      } catch {}
+      return updated
+    })
   }
 
   const deleteSession = (sessionId: string) => {
-    setSessions((prev) => prev.filter((s) => s.id !== sessionId))
+    setSessions((prev) => {
+      const updated = prev.filter((s) => s.id !== sessionId)
+      try {
+        localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(updated))
+      } catch {}
+      return updated
+    })
   }
 
   return (

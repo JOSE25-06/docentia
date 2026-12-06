@@ -64,6 +64,39 @@ export const localCache = {
     } catch {}
   },
 
+  getDeletedConversationIds(userId: string = 'guest'): string[] {
+    try {
+      const raw = localStorage.getItem(`${STORAGE_PREFIX}deleted_convs_${userId}`)
+      if (!raw) return []
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []
+    } catch {
+      return []
+    }
+  },
+
+  markConversationDeleted(userId: string = 'guest', convId: string): void {
+    if (!convId) return
+    try {
+      const existing = localCache.getDeletedConversationIds(userId)
+      if (!existing.includes(convId)) {
+        const updated = [convId, ...existing].slice(0, 500)
+        localStorage.setItem(`${STORAGE_PREFIX}deleted_convs_${userId}`, JSON.stringify(updated))
+      }
+    } catch {}
+  },
+
+  unmarkConversationDeleted(userId: string = 'guest', convId: string): void {
+    if (!convId) return
+    try {
+      const existing = localCache.getDeletedConversationIds(userId)
+      if (existing.includes(convId)) {
+        const updated = existing.filter((id) => id !== convId)
+        localStorage.setItem(`${STORAGE_PREFIX}deleted_convs_${userId}`, JSON.stringify(updated))
+      }
+    } catch {}
+  },
+
   togglePinConversation(userId: string = 'guest', convId: string): boolean {
     const list = localCache.getConversations(userId)
     const item = list.find((c) => c.id === convId)

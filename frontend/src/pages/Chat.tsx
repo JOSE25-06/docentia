@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast } from 'sonner'
@@ -457,6 +458,7 @@ export default function Chat() {
   const [editingConvId, setEditingConvId] = useState<string | null>(null)
   const [editingTitle, setEditingTitle] = useState('')
   const [loadingConvs, setLoadingConvs] = useState(false)
+  const loadConvsSeqRef = useRef(0)
   const [workspaceView, setWorkspaceView] = useState<'assistant' | 'portfolio'>('assistant')
   const [activeMode, setActiveMode] = useState<TeacherTaskId | null>(null)
   const [showMoreTools, setShowMoreTools] = useState(false)
@@ -878,79 +880,98 @@ export default function Chat() {
 
   const currentUserId = user?.id || 'guest'
 
-  // Load conversations con soporte de caché local para laptop / offline
+  // Load conversations con soporte de caché local, tombstones de eliminación y preservación de aula/fijado
   const loadConversations = useCallback(async () => {
-    // 1. Cargar inmediatamente desde cache de la laptop (0ms de latencia)
-    const localList = localCache.getConversations(currentUserId)
-    if (localList.length > 0) {
-      setConversations(localList)
-    }
+    const requestSeq = ++loadConvsSeqRef.current
+    const initialDeletedSet = new Set(localCache.getDeletedConversationIds(currentUserId))
+
+    // 1. Cargar inmediatamente desde cache de la laptop (0ms de latencia), excluyendo eliminados
+    const localList = localCache
+      .getConversations(currentUserId)
+      .filter((c) => !initialDeletedSet.has(c.id))
+    setConversations((prev) =>
+      localList.length > 0 ? localList : prev.filter((c) => !initialDeletedSet.has(c.id))
+    )
 
     try {
       setLoadingConvs(true)
       const data = await api.conversations.list()
-      const sanitizedServer: CachedConversationItem[] = (data || []).map((c: any) => ({
-        ...c,
-        title: getCleanTitle(c.title),
-      }))
+
+      // Descartar respuesta obsoleta si hubo otra recarga o una eliminación mientras viajaba
+      if (requestSeq !== loadConvsSeqRef.current) return
+
+      const latestDeletedSet = new Set(localCache.getDeletedConversationIds(currentUserId))
+      const rawServerList = Array.isArray(data) ? data : []
+
+      // Si algún chat marcado como eliminado sigue en servidor, reintentar su borrado y ocultarlo siempre
+      const sanitizedServer: CachedConversationItem[] = []
+      for (const c of rawServerList) {
+        if (!c?.id) continue
+        if (latestDeletedSet.has(c.id)) {
+          api.conversations.delete(c.id).catch(() => {})
+          continue
+        }
+        sanitizedServer.push({
+          ...c,
+          title: getCleanTitle(c.title),
+        })
+      }
 
       setConversations((prev) => {
-        const serverIds = new Set(sanitizedServer.map((s) => s.id))
-        const normalizedTitles = new Map<string, string>()
-
-        sanitizedServer.forEach((s) => {
-          const normKey = (s.title || '').trim().toLowerCase().slice(0, 30)
-          if (normKey && !normalizedTitles.has(normKey)) {
-            normalizedTitles.set(normKey, s.id)
+        const cachedById = new Map<string, CachedConversationItem>()
+        for (const cachedItem of localCache.getConversations(currentUserId)) {
+          if (!latestDeletedSet.has(cachedItem.id)) {
+            cachedById.set(cachedItem.id, cachedItem)
           }
-        })
-
-        // Identificar y purgar huérfanos de la caché local que duplican items del servidor
-        prev.forEach((item) => {
-          if (!serverIds.has(item.id)) {
-            const normKey = (item.title || '').trim().toLowerCase().slice(0, 30)
-            if (normKey && normalizedTitles.has(normKey)) {
-              localCache.removeConversation(currentUserId, item.id)
-            }
-          }
-        })
-
-        const map = new Map<string, CachedConversationItem>()
-        // Priorizar datos definitivos del servidor
-        sanitizedServer.forEach((item) => {
-          map.set(item.id, { ...item, title: getCleanTitle(item.title) })
-        })
-
-        // Conservar solo elementos locales válidos que no sean duplicados de servidor
-        prev.forEach((item) => {
-          if (!map.has(item.id)) {
-            const normKey = (item.title || '').trim().toLowerCase().slice(0, 30)
-            if (!normalizedTitles.has(normKey)) {
-              map.set(item.id, item)
-            }
-          }
-        })
-
-        // Deduplicar la lista final por similitud de título y aula para garantizar 0 duplicados visuales en la UI
-        const seenTitles = new Set<string>()
-        const merged: CachedConversationItem[] = []
-        for (const item of Array.from(map.values())) {
-          const titleKey = `${item.classroomId || 'all'}_${(item.title || '').trim().toLowerCase().slice(0, 28)}`
-          if (!seenTitles.has(titleKey)) {
-            seenTitles.add(titleKey)
-            merged.push(item)
-          } else {
-            localCache.removeConversation(currentUserId, item.id)
+        }
+        for (const prevItem of prev) {
+          if (!latestDeletedSet.has(prevItem.id)) {
+            const existing = cachedById.get(prevItem.id)
+            cachedById.set(prevItem.id, existing ? { ...existing, ...prevItem } : prevItem)
           }
         }
 
+        const serverIds = new Set(sanitizedServer.map((s) => s.id))
+        const serverTitles = new Set(
+          sanitizedServer.map((s) => (s.title || '').trim().toLowerCase().slice(0, 32)).filter(Boolean)
+        )
+
+        const map = new Map<string, CachedConversationItem>()
+        // Priorizar datos del servidor preservando metadata local (classroomId, isPinned)
+        sanitizedServer.forEach((item) => {
+          const localMeta = cachedById.get(item.id)
+          map.set(item.id, {
+            ...item,
+            title: getCleanTitle(item.title),
+            ...(localMeta?.classroomId !== undefined ? { classroomId: localMeta.classroomId } : {}),
+            ...(localMeta?.isPinned !== undefined ? { isPinned: localMeta.isPinned } : {}),
+          })
+        })
+
+        // Conservar elementos locales pendientes que no hayan sido eliminados ni sean temporales duplicados
+        prev.forEach((item) => {
+          if (latestDeletedSet.has(item.id) || map.has(item.id)) return
+          const isTempLocalId = item.id.startsWith('conv_')
+          const normKey = (item.title || '').trim().toLowerCase().slice(0, 32)
+          if (isTempLocalId && normKey && serverTitles.has(normKey)) {
+            localCache.removeConversation(currentUserId, item.id)
+            return
+          }
+          if (!serverIds.has(item.id)) {
+            map.set(item.id, item)
+          }
+        })
+
+        const merged = Array.from(map.values())
         localCache.saveConversations(currentUserId, merged)
         return merged
       })
     } catch {
-      // Si la conexión falla en el colegio, el docente sigue usando su caché local
+      // Si la conexión falla en el colegio, el docente sigue usando su caché local sin resucitar eliminados
     } finally {
-      setLoadingConvs(false)
+      if (requestSeq === loadConvsSeqRef.current) {
+        setLoadingConvs(false)
+      }
     }
   }, [currentUserId, getCleanTitle])
 
@@ -1423,7 +1444,13 @@ Incluye además un banco de 5 comentarios breves listos para copiar en las libre
 
   // Delete conversation modal state (estilo ChatGPT con confirmación in-app)
   const [convToDelete, setConvToDelete] = useState<CachedConversationItem | null>(null)
-  const [activeMenuConvId, setActiveMenuConvId] = useState<string | null>(null)
+  const [activeMenuState, setActiveMenuState] = useState<{
+    conv: CachedConversationItem
+    top?: number
+    bottom?: number
+    left: number
+    openUpward: boolean
+  } | null>(null)
   const [copyFeedbackConvId, setCopyFeedbackConvId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -1437,37 +1464,46 @@ Incluye además un banco de 5 comentarios breves listos para copiar en las libre
 
   const handleOpenDeleteModal = (conv: CachedConversationItem, e: React.MouseEvent) => {
     e.stopPropagation()
-    setActiveMenuConvId(null)
+    setActiveMenuState(null)
     setConvToDelete(conv)
   }
 
   const handleConfirmDeleteConversation = async () => {
     if (!convToDelete) return
     const id = convToDelete.id
+    // Invalidar cualquier loadConversations en vuelo para evitar que resucite el chat eliminado
+    loadConvsSeqRef.current += 1
+    localCache.markConversationDeleted(currentUserId, id)
     localCache.removeConversation(currentUserId, id)
     setConversations((prev) => prev.filter((c) => c.id !== id))
-    if (conversationId === id) {
+    if (activeMenuState?.conv.id === id) {
+      setActiveMenuState(null)
+    }
+    if (conversationId === id || currentConvIdRef.current === id) {
       handleNewConsultation()
     }
     setConvToDelete(null)
     try {
       await api.conversations.delete(id)
-    } catch {}
+    } catch {
+      // El tombstone en localCache bloquea la resurrección y reintentará borrarlo en la siguiente sincronización
+    }
   }
 
   const handleTogglePin = (conv: CachedConversationItem, e: React.MouseEvent) => {
     e.stopPropagation()
     const newPinned = !conv.isPinned
-    setConversations((prev) =>
-      prev.map((c) => (c.id === conv.id ? { ...c, isPinned: newPinned } : c))
-    )
-    localCache.togglePinConversation(currentUserId, conv.id)
-    setActiveMenuConvId(null)
+    setConversations((prev) => {
+      const updated = prev.map((c) => (c.id === conv.id ? { ...c, isPinned: newPinned } : c))
+      localCache.saveConversations(currentUserId, updated)
+      return updated
+    })
+    setActiveMenuState(null)
   }
 
   const handleShareConversation = async (conv: CachedConversationItem, e: React.MouseEvent) => {
     e.stopPropagation()
-    setActiveMenuConvId(null)
+    setActiveMenuState(null)
     try {
       const res = await api.conversations.share(conv.id)
       const shareUrl = `${window.location.origin}/shared/${res.token}`
@@ -1876,12 +1912,14 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
       classroomId: activeClassroom.id,
     }
     setConversations((prev) => [initialConvItem, ...prev.filter((c) => c.id !== activeConvId)])
+    localCache.unmarkConversationDeleted(currentUserId, activeConvId)
     localCache.upsertConversation(currentUserId, initialConvItem)
     localCache.saveMessages(activeConvId, [...baseMessages, userMsg, assistantMsgPlaceholder], {
       classroomId: activeClassroom.id,
       skillId: targetSkill.id,
     })
 
+    let syncedOnDone = false
     try {
       const historyPayload = [
         ...baseMessages.map((m) => ({ role: m.role, content: m.content, timestamp: m.timestamp || now })),
@@ -1955,6 +1993,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
           onDone: (meta) => {
             const finalId = meta.conversationId || activeConvId
             if (meta.conversationId && meta.conversationId !== activeConvId) {
+              localCache.removeConversation(currentUserId, activeConvId)
               if (currentConvIdRef.current === activeConvId || !currentConvIdRef.current) {
                 currentConvIdRef.current = meta.conversationId
                 setConversationId(meta.conversationId)
@@ -2103,6 +2142,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
 
             const creditsUsed = meta?.creditsDeducted ?? 1
             window.dispatchEvent(new CustomEvent('skull:usage-updated', { detail: { increment: creditsUsed } }))
+            syncedOnDone = true
             loadConversations()
           },
           onError: (err: any) => {
@@ -2144,7 +2184,9 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
     } finally {
       isSendingRef.current = false
       setLoading(false)
-      loadConversations()
+      if (!syncedOnDone) {
+        loadConversations()
+      }
     }
   }
 
@@ -2201,14 +2243,23 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
     }
   }, [location.state, location.pathname, activeClassroom.id, activeSkill.id, navigate])
 
-  // Cerrar menú de 3 puntos al hacer clic fuera
+  // Cerrar menú de 3 puntos al hacer clic fuera, presionar Escape o redimensionar
   useEffect(() => {
-    const handleClickOutside = () => {
-      if (activeMenuConvId) setActiveMenuConvId(null)
+    if (!activeMenuState) return
+    const handleClickOutside = () => setActiveMenuState(null)
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveMenuState(null)
     }
+    const handleResize = () => setActiveMenuState(null)
     window.addEventListener('click', handleClickOutside)
-    return () => window.removeEventListener('click', handleClickOutside)
-  }, [activeMenuConvId])
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('resize', handleResize)
+    return () => {
+      window.removeEventListener('click', handleClickOutside)
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('resize', handleResize)
+    }
+  }, [activeMenuState])
 
   // Limpiar audio TTS y temporizadores de grabación al desmontar
   useEffect(() => {
@@ -2506,7 +2557,12 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
         </div>
 
         {/* Chats Recientes con Filtro Limpio */}
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-1.5">
+        <div
+          onScroll={() => {
+            if (activeMenuState) setActiveMenuState(null)
+          }}
+          className="flex-1 overflow-y-auto p-3.5 space-y-1.5"
+        >
           <div className="flex items-center justify-between px-1 mb-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Recientes
@@ -2613,88 +2669,43 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                     )}
                   </div>
 
-                  {/* Menú de opciones (...) */}
+                  {/* Menú de opciones (...) con apertura flotante en Portal (nunca se recorta ni se tapa) */}
                   {editingConvId !== conv.id && (
                     <div className="relative flex items-center shrink-0" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation()
-                          setActiveMenuConvId(activeMenuConvId === conv.id ? null : conv.id)
+                          if (activeMenuState?.conv.id === conv.id) {
+                            setActiveMenuState(null)
+                            return
+                          }
+                          const rect = (e.currentTarget as HTMLButtonElement).getBoundingClientRect()
+                          const menuWidth = 176
+                          const estimatedHeight = 168
+                          const spaceBelow = window.innerHeight - rect.bottom - 12
+                          const openUpward = spaceBelow < estimatedHeight && rect.top > estimatedHeight
+                          const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8))
+                          setActiveMenuState({
+                            conv,
+                            left,
+                            openUpward,
+                            ...(openUpward
+                              ? { bottom: Math.max(8, window.innerHeight - rect.top + 4) }
+                              : { top: Math.min(rect.bottom + 4, window.innerHeight - estimatedHeight - 8) }),
+                          })
                         }}
                         className={`p-1 rounded-md transition-all cursor-pointer ${
-                          activeMenuConvId === conv.id
+                          activeMenuState?.conv.id === conv.id
                             ? 'opacity-100 bg-white/20 text-white'
-                            : 'opacity-0 group-hover:opacity-100 text-slate-300 hover:text-white hover:bg-white/10'
+                            : isSelected
+                            ? 'opacity-100 text-white/90 hover:text-white hover:bg-white/15'
+                            : 'opacity-70 sm:opacity-0 sm:group-hover:opacity-100 text-slate-300 hover:text-white hover:bg-white/10'
                         }`}
                         title="Opciones del chat"
                       >
                         <MoreHorizontal size={14} />
                       </button>
-
-                      {/* Dropdown contextual flotante Blanco Limpio */}
-                      <AnimatePresence>
-                        {activeMenuConvId === conv.id && (
-                          <motion.div
-                            initial={{ opacity: 0, scale: 0.95, y: -4 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                            transition={{ duration: 0.12 }}
-                            className="absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-[0_12px_32px_rgba(7,23,57,0.18)] border border-slate-200 py-1.5 z-40 text-[#0F172A]"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                handleStartRename(conv, e)
-                                setActiveMenuConvId(null)
-                              }}
-                              className="w-full px-3 py-1.5 text-xs text-left hover:bg-[#EFF6FF] flex items-center gap-2.5 transition-colors cursor-pointer"
-                            >
-                              <Edit2 size={13} className="text-[#1D4ED8]" />
-                              <span>Renombrar</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={(e) => handleTogglePin(conv, e)}
-                              className="w-full px-3 py-1.5 text-xs text-left hover:bg-[#EFF6FF] flex items-center gap-2.5 transition-colors cursor-pointer"
-                            >
-                              {conv.isPinned ? (
-                                <>
-                                  <PinOff size={13} className="text-amber-500" />
-                                  <span>Desfijar chat</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Pin size={13} className="text-amber-500" />
-                                  <span>Fijar</span>
-                                </>
-                              )}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={(e) => handleShareConversation(conv, e)}
-                              className="w-full px-3 py-1.5 text-xs text-left hover:bg-[#EFF6FF] flex items-center gap-2.5 transition-colors cursor-pointer"
-                            >
-                              <Share2 size={13} className="text-[#1D4ED8]" />
-                              <span>{copyFeedbackConvId === conv.id ? '¡Enlace copiado!' : 'Compartir'}</span>
-                            </button>
-
-                            <div className="my-1 border-t border-slate-200" />
-
-                            <button
-                              type="button"
-                              onClick={(e) => handleOpenDeleteModal(conv, e)}
-                              className="w-full px-3 py-1.5 text-xs text-left text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition-colors cursor-pointer font-semibold"
-                            >
-                              <Trash2 size={13} className="text-rose-600" />
-                              <span>Eliminar</span>
-                            </button>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
                     </div>
                   )}
                 </div>
@@ -4212,6 +4223,74 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
           </div>
         )}
       </AnimatePresence>
+
+      {typeof document !== 'undefined' &&
+        activeMenuState &&
+        createPortal(
+          <div
+            style={{
+              position: 'fixed',
+              left: `${activeMenuState.left}px`,
+              ...(activeMenuState.openUpward
+                ? { bottom: `${activeMenuState.bottom}px` }
+                : { top: `${activeMenuState.top}px` }),
+              zIndex: 9999,
+            }}
+            className="w-44 bg-white rounded-xl shadow-[0_14px_36px_rgba(7,23,57,0.24)] border border-slate-200 py-1.5 text-[#0F172A] animate-in fade-in zoom-in-95 duration-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={(e) => {
+                handleStartRename(activeMenuState.conv, e)
+                setActiveMenuState(null)
+              }}
+              className="w-full px-3 py-2 text-xs text-left hover:bg-[#EFF6FF] flex items-center gap-2.5 transition-colors cursor-pointer"
+            >
+              <Edit2 size={13} className="text-[#1D4ED8]" />
+              <span>Renombrar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => handleTogglePin(activeMenuState.conv, e)}
+              className="w-full px-3 py-2 text-xs text-left hover:bg-[#EFF6FF] flex items-center gap-2.5 transition-colors cursor-pointer"
+            >
+              {activeMenuState.conv.isPinned ? (
+                <>
+                  <PinOff size={13} className="text-amber-500" />
+                  <span>Desfijar chat</span>
+                </>
+              ) : (
+                <>
+                  <Pin size={13} className="text-amber-500" />
+                  <span>Fijar</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={(e) => handleShareConversation(activeMenuState.conv, e)}
+              className="w-full px-3 py-2 text-xs text-left hover:bg-[#EFF6FF] flex items-center gap-2.5 transition-colors cursor-pointer"
+            >
+              <Share2 size={13} className="text-[#1D4ED8]" />
+              <span>{copyFeedbackConvId === activeMenuState.conv.id ? '¡Enlace copiado!' : 'Compartir'}</span>
+            </button>
+
+            <div className="my-1 border-t border-slate-200" />
+
+            <button
+              type="button"
+              onClick={(e) => handleOpenDeleteModal(activeMenuState.conv, e)}
+              className="w-full px-3 py-2 text-xs text-left text-rose-600 hover:bg-rose-50 flex items-center gap-2.5 transition-colors cursor-pointer font-semibold"
+            >
+              <Trash2 size={13} className="text-rose-600" />
+              <span>Eliminar</span>
+            </button>
+          </div>,
+          document.body
+        )}
 
       <SkillSelectorDropdown
         isOpen={skillSelectorOpen}

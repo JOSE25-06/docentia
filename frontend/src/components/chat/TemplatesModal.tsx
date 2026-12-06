@@ -59,6 +59,9 @@ export default function TemplatesModal({
   const [teacherTemplates, setTeacherTemplates] = useState<TeacherCustomTemplate[]>([])
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string>('Todas')
+  const [selectedLevel, setSelectedLevel] = useState<string>('Todos')
+  const [selectedArea, setSelectedArea] = useState<string>('Todas')
+  const [visibleCount, setVisibleCount] = useState<number>(24)
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
   const [isExtracting, setIsExtracting] = useState(false)
   const [extractingFileName, setExtractingFileName] = useState('')
@@ -98,11 +101,18 @@ export default function TemplatesModal({
       setActiveTab('custom') // Primero Mis Plantillas
       setSearchQuery('')
       setSelectedCategory('Todas')
+      setSelectedLevel('Todos')
+      setSelectedArea('Todas')
+      setVisibleCount(24)
       setCopiedIndex(null)
       setPreviewTemplate(null)
       refreshTeacherTemplates()
     }
   }, [isOpen, currentUserId, activeClassroom])
+
+  useEffect(() => {
+    setVisibleCount(24)
+  }, [searchQuery, selectedCategory, selectedLevel, selectedArea])
 
   // Cerrar con tecla Escape
   useEffect(() => {
@@ -135,18 +145,31 @@ export default function TemplatesModal({
     return ['Todas', ...cats]
   }, [rawTemplates])
 
+  const templateAreas = useMemo(() => {
+    const areas = Array.from(new Set(rawTemplates.map((t) => t.area).filter(Boolean))) as string[]
+    return ['Todas', ...areas]
+  }, [rawTemplates])
+
   const filteredCnebTemplates = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim()
     return rawTemplates.filter((t) => {
       if (selectedCategory !== 'Todas' && t.category !== selectedCategory) return false
-      if (!searchQuery.trim()) return true
-      const q = searchQuery.toLowerCase().trim()
+      if (selectedLevel !== 'Todos' && t.level !== selectedLevel && t.level !== 'General') return false
+      if (selectedArea !== 'Todas' && t.area !== selectedArea) return false
+      if (!q) return true
       return (
         t.label.toLowerCase().includes(q) ||
         (t.category && t.category.toLowerCase().includes(q)) ||
+        (t.area && t.area.toLowerCase().includes(q)) ||
+        (t.grade && t.grade.toLowerCase().includes(q)) ||
         t.prompt.toLowerCase().includes(q)
       )
     })
-  }, [rawTemplates, searchQuery, selectedCategory])
+  }, [rawTemplates, searchQuery, selectedCategory, selectedLevel, selectedArea])
+
+  const visibleCnebTemplates = useMemo(() => {
+    return filteredCnebTemplates.slice(0, visibleCount)
+  }, [filteredCnebTemplates, visibleCount])
 
   const filteredCustomTemplates = useMemo(() => {
     if (!searchQuery.trim()) return teacherTemplates
@@ -391,7 +414,7 @@ export default function TemplatesModal({
             <BookOpen size={16} />
             <span>Plantillas Oficiales CNEB</span>
             <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-slate-100 text-slate-600">
-              {rawTemplates.length}
+              {rawTemplates.length.toLocaleString('es-PE')}
             </span>
           </button>
         </div>
@@ -629,7 +652,40 @@ export default function TemplatesModal({
           {/* TAB 2: PLANTILLAS OFICIALES CNEB POR ESPECIALISTA              */}
           {/* ============================================================== */}
           {activeTab === 'cneb' && (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
+              {/* Filtros rápidos: Nivel + Área CNEB */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {['Todos', 'Inicial', 'Primaria', 'Secundaria'].map((lvl) => (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => setSelectedLevel(lvl)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                        selectedLevel === lvl
+                          ? 'bg-[#071739] text-white border-[#071739]'
+                          : 'bg-white hover:bg-slate-100 text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {lvl === 'Todos' ? 'Todos los niveles' : lvl}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  value={selectedArea}
+                  onChange={(e) => setSelectedArea(e.target.value)}
+                  aria-label="Filtrar por área curricular"
+                  className="px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-white border border-slate-200 text-[#071739] outline-none focus:border-[#1D4ED8] cursor-pointer"
+                >
+                  {templateAreas.map((ar) => (
+                    <option key={ar} value={ar}>
+                      {ar === 'Todas' ? 'Todas las áreas CNEB' : ar}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               {templateCategories.length > 2 && (
                 <div className="flex items-center gap-1.5 flex-wrap pb-1">
                   {templateCategories.map((cat) => (
@@ -654,66 +710,85 @@ export default function TemplatesModal({
                   <FileText size={36} className="mx-auto text-slate-300 mb-2" />
                   <p className="text-sm font-semibold text-[#071739]">No se encontraron plantillas oficiales</p>
                   <p className="text-xs text-slate-500 mt-1">
-                    Prueba buscando con otro término o consulta al especialista directamente en el chat.
+                    Prueba cambiando los filtros o consulta al especialista directamente en el chat.
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-                  {filteredCnebTemplates.map((tpl, idx) => {
-                    const TplIcon = tpl.icon
-                    const isCopied = copiedIndex === idx
-                    return (
-                      <div
-                        key={tpl.label + idx}
-                        onClick={() => handleSelectCneb(tpl.prompt)}
-                        className="group rounded-2xl p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 bg-white border border-slate-200 hover:border-[#2563EB] hover:bg-[#EFF6FF]/30 shadow-2xs"
-                      >
-                        <div className="flex items-start gap-3 min-w-0 flex-1">
-                          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 bg-[#EFF6FF] border border-blue-200 text-[#1D4ED8]">
-                            <TplIcon size={17} />
-                          </div>
-
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2 flex-wrap mb-1">
-                              <h3 className="text-xs sm:text-sm font-bold text-[#071739] group-hover:text-[#1D4ED8] transition-colors leading-snug">
-                                {tpl.label}
-                              </h3>
-                              {tpl.category && (
-                                <span className="text-[9px] px-2 py-0.5 rounded font-semibold bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200">
-                                  {tpl.category}
-                                </span>
-                              )}
+                <>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                    {visibleCnebTemplates.map((tpl, idx) => {
+                      const TplIcon = tpl.icon
+                      const isCopied = copiedIndex === idx
+                      return (
+                        <div
+                          key={tpl.label + idx}
+                          onClick={() => handleSelectCneb(tpl.prompt)}
+                          className="group rounded-2xl p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 bg-white border border-slate-200 hover:border-[#2563EB] hover:bg-[#EFF6FF]/30 shadow-2xs"
+                        >
+                          <div className="flex items-start gap-3 min-w-0 flex-1">
+                            <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 bg-[#EFF6FF] border border-blue-200 text-[#1D4ED8]">
+                              <TplIcon size={17} />
                             </div>
-                            <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                              {tpl.prompt}
-                            </p>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                                <h3 className="text-xs sm:text-sm font-bold text-[#071739] group-hover:text-[#1D4ED8] transition-colors leading-snug">
+                                  {tpl.label}
+                                </h3>
+                                {tpl.category && (
+                                  <span className="text-[9px] px-2 py-0.5 rounded font-semibold bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200">
+                                    {tpl.category}
+                                  </span>
+                                )}
+                                {tpl.area && tpl.area !== 'Especialidad Activa' && (
+                                  <span className="text-[9px] px-2 py-0.5 rounded font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                    {tpl.area}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
+                                {tpl.prompt}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 w-full justify-end flex-shrink-0 pt-2 border-t border-slate-100">
+                            <button
+                              type="button"
+                              onClick={(e) => handleCopyPrompt(tpl.prompt, idx, e)}
+                              className="px-3 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 cursor-pointer"
+                              title="Copiar prompt al portapapeles"
+                            >
+                              {isCopied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
+                              <span>{isCopied ? 'Copiado' : 'Copiar'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleSelectCneb(tpl.prompt)}
+                              className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white shadow-2xs cursor-pointer"
+                            >
+                              <span>Usar en chat</span>
+                              <ArrowRight size={13} />
+                            </button>
                           </div>
                         </div>
+                      )
+                    })}
+                  </div>
 
-                        <div className="flex items-center gap-2 w-full justify-end flex-shrink-0 pt-2 border-t border-slate-100">
-                          <button
-                            type="button"
-                            onClick={(e) => handleCopyPrompt(tpl.prompt, idx, e)}
-                            className="px-3 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 cursor-pointer"
-                            title="Copiar prompt al portapapeles"
-                          >
-                            {isCopied ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
-                            <span>{isCopied ? 'Copiado' : 'Copiar'}</span>
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleSelectCneb(tpl.prompt)}
-                            className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white shadow-2xs cursor-pointer"
-                          >
-                            <span>Usar en chat</span>
-                            <ArrowRight size={13} />
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
+                  {visibleCount < filteredCnebTemplates.length && (
+                    <div className="flex justify-center pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount((prev) => prev + 30)}
+                        className="px-5 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200 shadow-2xs transition-all cursor-pointer"
+                      >
+                        Mostrar 30 más (mostrando {visibleCnebTemplates.length} de {filteredCnebTemplates.length.toLocaleString('es-PE')})
+                      </button>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
@@ -732,7 +807,7 @@ export default function TemplatesModal({
           <span className="text-slate-500 text-[11px] font-medium">
             {activeTab === 'custom'
               ? `${teacherTemplates.length} plantilla${teacherTemplates.length === 1 ? '' : 's'} de docente`
-              : `${filteredCnebTemplates.length} plantilla${filteredCnebTemplates.length === 1 ? '' : 's'}`}
+              : `${filteredCnebTemplates.length.toLocaleString('es-PE')} plantilla${filteredCnebTemplates.length === 1 ? '' : 's'}`}
           </span>
         </div>
 

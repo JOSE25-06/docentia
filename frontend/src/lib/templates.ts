@@ -12,6 +12,7 @@ import {
   Grid,
   ClipboardCheck,
 } from 'lucide-react'
+import { getFullCnebTemplatesCatalog, type CatalogTemplateItem } from './templatesCatalog'
 
 export interface DocumentTemplateItem {
   label: string
@@ -19,6 +20,9 @@ export interface DocumentTemplateItem {
   badgeColor: string
   prompt: string
   category?: string
+  area?: string
+  level?: 'Inicial' | 'Primaria' | 'Secundaria' | 'General'
+  grade?: string
 }
 
 export const DAILY_TEACHER_TOOLKIT_TEMPLATES: DocumentTemplateItem[] = [
@@ -382,17 +386,28 @@ export const SPECIALIST_TEMPLATES: Record<string, DocumentTemplateItem[]> = {
   ],
 }
 
-export function getTemplatesForSpecialist(agentId?: string): DocumentTemplateItem[] {
+export function getTemplatesForSpecialist(agentId?: string): CatalogTemplateItem[] {
   const aid = (agentId || 'mateo').toLowerCase().trim()
   const areaSpecific = SPECIALIST_TEMPLATES[aid] || SPECIALIST_TEMPLATES.mateo || []
-  const seen = new Set(areaSpecific.map((t) => t.label))
-  const combined = [...areaSpecific]
-  for (const toolTpl of DAILY_TEACHER_TOOLKIT_TEMPLATES) {
-    if (!seen.has(toolTpl.label)) {
-      combined.push(toolTpl)
-      seen.add(toolTpl.label)
-    }
+  const fullCatalog = getFullCnebTemplatesCatalog()
+  const seen = new Set<string>()
+  const combined: CatalogTemplateItem[] = []
+
+  const pushUnique = (tpl: DocumentTemplateItem, fallbackArea: string) => {
+    if (seen.has(tpl.label)) return
+    seen.add(tpl.label)
+    combined.push({
+      ...tpl,
+      area: tpl.area || fallbackArea,
+      level: tpl.level || 'General',
+      grade: tpl.grade || 'Todos los grados',
+    })
   }
+
+  for (const t of areaSpecific) pushUnique(t, 'Especialidad Activa')
+  for (const t of DAILY_TEACHER_TOOLKIT_TEMPLATES) pushUnique(t, 'Herramientas Docentes')
+  for (const t of fullCatalog) pushUnique(t, t.area)
+
   return combined
 }
 

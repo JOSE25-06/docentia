@@ -311,7 +311,7 @@ export default function TemplatesModal({
         />
 
         {/* Header */}
-        <div className="px-6 py-4.5 border-b border-slate-200 bg-[#F8FAFC] flex items-center justify-between flex-shrink-0">
+        <div className="px-6 py-4 sm:py-5 border-b border-slate-200 bg-[#F8FAFC] flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl overflow-hidden flex-shrink-0 border border-slate-200 shadow-2xs bg-white">
               {activeAgent.image ? (

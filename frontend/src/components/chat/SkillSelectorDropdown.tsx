@@ -165,7 +165,7 @@ export default function SkillSelectorDropdown({
                       onSelectSkill(skill)
                       onClose()
                     }}
-                    className={`group p-5 sm:p-5.5 rounded-2xl transition-all cursor-pointer border flex items-start gap-4 sm:gap-4.5 ${
+                    className={`group p-5 sm:p-6 rounded-2xl transition-all cursor-pointer border flex items-start gap-4 sm:gap-5 ${
                       isSelected
                         ? 'bg-[#EFF6FF] border-[#1D4ED8] shadow-sm ring-2 ring-blue-500/20'
                         : 'bg-white hover:bg-[#F8FAFC] border-slate-200 hover:border-[#1D4ED8]/60 hover:shadow-md hover:-translate-y-0.5'

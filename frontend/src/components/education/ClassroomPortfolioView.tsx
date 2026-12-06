@@ -1526,7 +1526,7 @@ export default function ClassroomPortfolioView({
                 </div>
 
                 {unitCreateTab === 'ai' && (
-                  <div className="space-y-4 p-4.5 rounded-2xl bg-[#F8FAFC] border border-slate-200">
+                  <div className="space-y-4 p-5 rounded-2xl bg-[#F8FAFC] border border-slate-200">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {unitAreaCompetencies.length > 0 && (
                         <div>

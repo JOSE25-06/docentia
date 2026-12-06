@@ -2586,9 +2586,9 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                   )}
                   <div className="flex items-center gap-2 min-w-0 flex-1 pr-1">
                     {conv.isPinned ? (
-                      <Pin size={12} className="text-amber-300 fill-amber-300/20 shrink-0 rotate-45" />
+                      <Pin size={14} className="text-amber-300 fill-amber-300/20 shrink-0 rotate-45" />
                     ) : (
-                      <BookOpen size={13} className={isSelected ? 'text-white' : 'text-slate-400'} />
+                      <BookOpen size={14} className={`shrink-0 ${isSelected ? 'text-white' : 'text-slate-400'}`} />
                     )}
                     {editingConvId === conv.id ? (
                       <input
@@ -3882,27 +3882,36 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
           ) : (
             /* CONVERSATION STREAM ANCHO Y ESPACIADO OPTIMIZADOS ESTILO CHATGPT */
             <div className="space-y-8 sm:space-y-10 max-w-3xl sm:max-w-4xl w-full mx-auto pb-10 flex-1 px-2 sm:px-4">
-              {messages.map((msg, idx) => (
-                <ChatMessage
-                  key={msg.id || idx}
-                  message={msg}
-                  agent={agent}
-                  activeSkill={activeSkill}
-                  classroomLevel={activeClassroom.level}
-                  isSpeaking={speakingMessageId === msg.id}
-                  audioLoading={audioLoadingId === msg.id}
-                  onToggleSpeak={() => msg.id && speakAssistantMessage(msg.id, msg.content)}
-                  onSaveToPortfolio={handleOpenSaveToPortfolio}
-                  onSendQuickPrompt={(prompt) => handleSendMessage(prompt)}
-                  onUpdateMessageDoc={(updatedDoc) => handleUpdateMessageDoc(msg.id, updatedDoc)}
-                  onSwitchSkill={(skill, promptText) => handleSelectSkill(skill, { transferPrompt: promptText })}
-                  previousUserPrompt={
-                    messages.slice(0, idx).reverse().find((m) => m.role === 'user')?.content
-                  }
-                />
-              ))}
+              {messages.map((msg, idx) => {
+                if (msg.role === 'assistant' && !msg.content?.trim()) {
+                  return null
+                }
+                return (
+                  <ChatMessage
+                    key={msg.id || idx}
+                    message={msg}
+                    agent={agent}
+                    activeSkill={activeSkill}
+                    classroomLevel={activeClassroom.level}
+                    isSpeaking={speakingMessageId === msg.id}
+                    audioLoading={audioLoadingId === msg.id}
+                    onToggleSpeak={() => msg.id && speakAssistantMessage(msg.id, msg.content)}
+                    onSaveToPortfolio={handleOpenSaveToPortfolio}
+                    onSendQuickPrompt={(prompt) => handleSendMessage(prompt)}
+                    onUpdateMessageDoc={(updatedDoc) => handleUpdateMessageDoc(msg.id, updatedDoc)}
+                    onSwitchSkill={(skill, promptText) => handleSelectSkill(skill, { transferPrompt: promptText })}
+                    previousUserPrompt={
+                      messages.slice(0, idx).reverse().find((m) => m.role === 'user')?.content
+                    }
+                  />
+                )
+              })}
 
-              {loading && <AgentTypingIndicator skill={activeSkill} agent={agent} />}
+              {loading &&
+                !(
+                  messages[messages.length - 1]?.role === 'assistant' &&
+                  messages[messages.length - 1]?.content?.trim()
+                ) && <AgentTypingIndicator skill={activeSkill} agent={agent} />}
               <div ref={messagesEndRef} className="h-1" />
             </div>
           )}

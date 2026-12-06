@@ -1821,12 +1821,20 @@ export function parseDocumentBlocks(content: string): DocBlock[] {
             }
           }
 
-          const rows = dataLines
+          const rawRows = dataLines
             .filter(l => !(/^\|?[\s\-:|]+\|?$/.test(l.trim()) && l.includes('-')))
             .map(parseCells)
             .filter(r => r.some(c => c.length > 0))
 
-          blocks.push({ kind: 'TABLE', headers, rows })
+          const maxCols = Math.max(headers.length, ...rawRows.map(r => r.length), 1)
+          const paddedHeaders = headers.length > 0
+            ? [...headers, ...Array(Math.max(0, maxCols - headers.length)).fill('')]
+            : []
+          const rows = rawRows.map(r =>
+            r.length < maxCols ? [...r, ...Array(maxCols - r.length).fill('')] : r
+          )
+
+          blocks.push({ kind: 'TABLE', headers: paddedHeaders, rows })
         } else if (tableLines.length === 1) {
           blocks.push({ kind: 'TABLE', headers: [], rows: [parseCells(tableLines[0])] })
         }
@@ -4069,6 +4077,47 @@ export function buildPracticeDocxDocument(
     ],
   })
 }
+// ─── RESOLVER DE BADGE INSTITUCIONAL PARA WORD Y PDF ──────────────────────────
+export function resolvePedagogicalDocBadge(content: string, title?: string): string {
+  if (/PRESENTACI[OÓ]N(?:\s+DID[AÁ]CTICA)?/i.test(content.slice(0, 400)) || /PRESENTACI[OÓ]N/i.test(title || '')) {
+    return 'PRESENTACIÓN DIDÁCTICA'
+  }
+  if (/SESI[OÓ]N\s+DE\s+APRENDIZAJE/i.test(content) || /SESI[OÓ]N/i.test(title || '')) {
+    return 'SESIÓN DE APRENDIZAJE'
+  }
+  if (/UNIDAD\s+DE\s+APRENDIZAJE|UNIDAD\s+DID[AÁ]CTICA|EXPERIENCIA\s+DE\s+APRENDIZAJE/i.test(content) || /UNIDAD/i.test(title || '')) {
+    return 'UNIDAD DIDÁCTICA'
+  }
+  if (/GU[IÍ]A\s+DE\s+OBSERVACI[OÓ]N/i.test(content) || /GU[IÍ]A\s+DE\s+OBSERVACI[OÓ]N/i.test(title || '')) {
+    return 'GUÍA DE OBSERVACIÓN'
+  }
+  if (/ESCALA\s+DE\s+VALORACI[OÓ]N/i.test(content) || /ESCALA\s+DE\s+VALORACI[OÓ]N/i.test(title || '')) {
+    return 'ESCALA DE VALORACIÓN'
+  }
+  if (/LISTA\s+DE\s+COTEJO/i.test(content) || /LISTA\s+DE\s+COTEJO|COTEJO/i.test(title || '')) {
+    return 'LISTA DE COTEJO CNEB'
+  }
+  if (/R[UÚ]BRICA/i.test(content) || /R[UÚ]BRICA/i.test(title || '')) {
+    return 'RÚBRICA FORMATIVA'
+  }
+  if (/ACTIVIDAD\s+L[UÚ]DICA|PUPILETRAS/i.test(content) || /PUPILETRAS|L[UÚ]DICA/i.test(title || '')) {
+    return 'ACTIVIDAD LÚDICA CNEB'
+  }
+  if (/FICHA\s+INFORMATIVA/i.test(content) || /FICHA\s+INFORMATIVA/i.test(title || '')) {
+    return 'FICHA INFORMATIVA'
+  }
+  if (/SIMULACRO/i.test(content) || /SIMULACRO/i.test(title || '')) {
+    return 'SIMULACRO MINEDU'
+  }
+  if (/INSTRUMENTO/i.test(content) || /INSTRUMENTO/i.test(title || '')) {
+    return 'INSTRUMENTO DE EVALUACIÓN'
+  }
+  if (/FICHA/i.test(content) || /FICHA/i.test(title || '')) {
+    return 'FICHA DE ACTIVIDAD'
+  }
+  return 'PLANIFICACIÓN CURRICULAR'
+}
+
 // ─── GENERADOR DOCX NATIVO OPENXML (.docx) ────────────────────────────────────
 export async function downloadWordDoc(
   filename: string,
@@ -4123,32 +4172,7 @@ export async function downloadWordDoc(
   if (letterhead?.attorneyName) eduMeta.teacherName = letterhead.attorneyName
 
   // Badge institucional según tipo de documento curricular
-  let docBadge = 'PLANIFICACIÓN CURRICULAR'
-  if (/PRESENTACI[OÓ]N(?:\s+DID[AÁ]CTICA)?/i.test(content.slice(0, 400)) || /PRESENTACI[OÓ]N/i.test(title || '')) {
-    docBadge = 'PRESENTACIÓN DIDÁCTICA'
-  } else if (/SESI[OÓ]N\s+DE\s+APRENDIZAJE/i.test(content) || /SESI[OÓ]N/i.test(title || '')) {
-    docBadge = 'SESIÓN DE APRENDIZAJE'
-  } else if (/UNIDAD\s+DE\s+APRENDIZAJE|UNIDAD\s+DID[AÁ]CTICA|EXPERIENCIA\s+DE\s+APRENDIZAJE/i.test(content) || /UNIDAD/i.test(title || '')) {
-    docBadge = 'UNIDAD DIDÁCTICA'
-  } else if (/GU[IÍ]A\s+DE\s+OBSERVACI[OÓ]N/i.test(content) || /GU[IÍ]A\s+DE\s+OBSERVACI[OÓ]N/i.test(title || '')) {
-    docBadge = 'GUÍA DE OBSERVACIÓN'
-  } else if (/ESCALA\s+DE\s+VALORACI[OÓ]N/i.test(content) || /ESCALA\s+DE\s+VALORACI[OÓ]N/i.test(title || '')) {
-    docBadge = 'ESCALA DE VALORACIÓN'
-  } else if (/LISTA\s+DE\s+COTEJO/i.test(content) || /LISTA\s+DE\s+COTEJO|COTEJO/i.test(title || '')) {
-    docBadge = 'LISTA DE COTEJO CNEB'
-  } else if (/R[UÚ]BRICA/i.test(content) || /R[UÚ]BRICA/i.test(title || '')) {
-    docBadge = 'RÚBRICA FORMATIVA'
-  } else if (/ACTIVIDAD\s+L[UÚ]DICA|PUPILETRAS/i.test(content) || /PUPILETRAS|L[UÚ]DICA/i.test(title || '')) {
-    docBadge = 'ACTIVIDAD LÚDICA CNEB'
-  } else if (/FICHA\s+INFORMATIVA/i.test(content) || /FICHA\s+INFORMATIVA/i.test(title || '')) {
-    docBadge = 'FICHA INFORMATIVA'
-  } else if (/SIMULACRO/i.test(content) || /SIMULACRO/i.test(title || '')) {
-    docBadge = 'SIMULACRO MINEDU'
-  } else if (/INSTRUMENTO/i.test(content) || /INSTRUMENTO/i.test(title || '')) {
-    docBadge = 'INSTRUMENTO DE EVALUACIÓN'
-  } else if (/FICHA/i.test(content) || /FICHA/i.test(title || '')) {
-    docBadge = 'FICHA DE ACTIVIDAD'
-  }
+  const docBadge = resolvePedagogicalDocBadge(content, title)
 
   // Encabezado Oficial Institucional MINEDU (Fila superior con datos, insignia y badge azul marino)
   let wordLogoRun: ImageRun | null = null
@@ -4204,7 +4228,7 @@ export async function downloadWordDoc(
         new Paragraph({
           spacing: { before: 0, after: 50 },
           children: [
-            new TextRun({ text: eduMeta.schoolName.toUpperCase(), bold: true, size: 21, font: 'Arial', color: '1E293B' }),
+            new TextRun({ text: (eduMeta.schoolName.replace(/^[\s\-–—]+/, '').trim() || 'INSTITUCIÓN EDUCATIVA').toUpperCase(), bold: true, size: 21, font: 'Arial', color: '1E293B' }),
           ],
         }),
         new Paragraph({
@@ -5044,12 +5068,12 @@ export function buildPracticePdfDocument(
         } catch {}
       }
 
-      pdf.setFont('times', 'bold')
+      pdf.setFont('helvetica', 'bold')
       pdf.setFontSize(10)
       pdf.setTextColor(30, 41, 59)
       pdf.text(school.toUpperCase(), marginLeft + textOffsetX, curY + 6.0)
 
-      pdf.setFont('times', 'normal')
+      pdf.setFont('helvetica', 'normal')
       pdf.setFontSize(8)
       pdf.setTextColor(71, 85, 105)
       pdf.text(`Área: ${area}   |   Grado y Sección: ${gradeSec}`, marginLeft + textOffsetX, curY + 11.5)
@@ -5063,7 +5087,7 @@ export function buildPracticePdfDocument(
       pdf.setDrawColor(67, 56, 202)
       pdf.rect(badgeX, badgeY, badgeW, badgeH, 'FD')
 
-      pdf.setFont('times', 'bold')
+      pdf.setFont('helvetica', 'bold')
       pdf.setFontSize(8.5)
       pdf.setTextColor(255, 255, 255)
       const badgeText = sanitizeForPdfText(badgeTitle).slice(0, 32)
@@ -5072,7 +5096,7 @@ export function buildPracticePdfDocument(
 
       curY += boxH + 8
 
-      pdf.setFont('times', 'bold')
+      pdf.setFont('helvetica', 'bold')
       pdf.setFontSize(11)
       pdf.setTextColor(49, 46, 129)
       const topicLines = pdf.splitTextToSize(topicText, totalContentWidth)
@@ -5082,7 +5106,7 @@ export function buildPracticePdfDocument(
         curY += 4.5
       })
 
-      pdf.setFont('times', 'italic')
+      pdf.setFont('helvetica', 'italic')
       pdf.setFontSize(7.5)
       pdf.setTextColor(100, 116, 139)
       const instr = is1Col && isPrimaria
@@ -5096,11 +5120,11 @@ export function buildPracticePdfDocument(
         curY += 3.2
       })
     } else {
-      pdf.setFont('times', 'bold')
+      pdf.setFont('helvetica', 'bold')
       pdf.setFontSize(8.5)
       pdf.setTextColor(30, 41, 59)
       pdf.text(`${school.toUpperCase()} — ${sanitizeForPdfText(badgeTitle)}`, marginLeft, curY + 2)
-      pdf.setFont('times', 'normal')
+      pdf.setFont('helvetica', 'normal')
       pdf.setFontSize(8)
       pdf.setTextColor(100, 116, 139)
       pdf.text(`${area} · ${gradeSec}`, marginLeft + totalContentWidth - pdf.getTextWidth(`${area} · ${gradeSec}`), curY + 2)
@@ -5121,11 +5145,11 @@ export function buildPracticePdfDocument(
 
   const measureExerciseHeight = (ex: PracticeExerciseItem, currentWidth: number): number => {
     let h = 0
-    pdf.setFont('times', 'bold')
+    pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(stmtFontSize)
     const numWidth = pdf.getTextWidth(`${ex.num}. `)
 
-    pdf.setFont('times', 'normal')
+    pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(stmtFontSize)
     const stmtLines = pdf.splitTextToSize(sanitizeForPdfText(cleanAllResidualCodeFences(ex.statement)), currentWidth - numWidth)
     h += Math.max(1, stmtLines.length) * stmtLineHeight
@@ -5140,7 +5164,7 @@ export function buildPracticePdfDocument(
 
     if (ex.options && ex.options.length > 0) {
       h += 1.0
-      pdf.setFont('times', 'normal')
+      pdf.setFont('helvetica', 'normal')
       pdf.setFontSize(optFontSize)
       for (const opt of ex.options) {
         const optLines = pdf.splitTextToSize(sanitizeForPdfText(opt), currentWidth)
@@ -5154,14 +5178,14 @@ export function buildPracticePdfDocument(
 
   const drawSingleExercise = (ex: PracticeExerciseItem, startX: number, startY: number, currentWidth: number): number => {
     let y = startY
-    pdf.setFont('times', 'bold')
+    pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(stmtFontSize)
     pdf.setTextColor(30, 27, 75)
     const numPrefix = `${ex.num}. `
     const numWidth = pdf.getTextWidth(numPrefix)
     pdf.text(numPrefix, startX, y)
 
-    pdf.setFont('times', 'normal')
+    pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(stmtFontSize)
     pdf.setTextColor(15, 23, 42)
     const stmtLines = pdf.splitTextToSize(sanitizeForPdfText(cleanAllResidualCodeFences(ex.statement)), currentWidth - numWidth)
@@ -5190,7 +5214,7 @@ export function buildPracticePdfDocument(
       const diagBoxH = Math.max(7.0, diagLines.length * 3.4 + 2.5)
       pdf.rect(startX, y, currentWidth, diagBoxH, 'FD')
 
-      pdf.setFont('times', 'italic')
+      pdf.setFont('helvetica', 'italic')
       pdf.setFontSize(8.0)
       pdf.setTextColor(71, 85, 105)
       diagLines.forEach((dl: string, dIdx: number) => {
@@ -5201,7 +5225,7 @@ export function buildPracticePdfDocument(
 
     if (ex.options && ex.options.length > 0) {
       y += 1.0
-      pdf.setFont('times', 'normal')
+      pdf.setFont('helvetica', 'normal')
       pdf.setFontSize(optFontSize)
       pdf.setTextColor(51, 65, 85)
       for (const opt of ex.options) {
@@ -5214,7 +5238,7 @@ export function buildPracticePdfDocument(
       }
     } else {
       y += 1.5
-      pdf.setFont('times', 'normal')
+      pdf.setFont('helvetica', 'normal')
       pdf.setFontSize(8.0)
       pdf.setTextColor(148, 163, 184)
       pdf.text(is1Col
@@ -5338,7 +5362,7 @@ export function buildPracticePdfDocument(
   // Clave de respuestas: al pie si cabe cómodamente en la última página, sino en página nueva
   if (answerKey) {
     const cleanKey = sanitizeForPdfText(answerKey.replace(/^(?:#{1,6}\s*)?CLAVE\s+DE\s+RESPUESTAS\s*:?\s*/i, ''))
-    pdf.setFont('times', 'bold')
+    pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(8.2)
     const keyLines = pdf.splitTextToSize(`CLAVE DE RESPUESTAS:  ${cleanKey}`, totalContentWidth - 8)
     const keyBoxH = Math.max(7, keyLines.length * 3.8 + 3)
@@ -5382,7 +5406,7 @@ export function buildPracticePdfDocument(
           if (!sanitizedRaw) return
           const cleanStr = sanitizeForPdfText(sanitizedRaw)
           if (!cleanStr) return
-          pdf.setFont('times', fontStyle)
+          pdf.setFont('helvetica', fontStyle)
           pdf.setFontSize(fontSize)
           pdf.setTextColor(color[0], color[1], color[2])
           const lines = pdf.splitTextToSize(cleanStr, totalContentWidth - indentX)
@@ -5391,7 +5415,7 @@ export function buildPracticePdfDocument(
               pdf.addPage()
               py = drawPracticeHeader(false)
               // Reaplicar estilo de fuente tras drawPracticeHeader
-              pdf.setFont('times', fontStyle)
+              pdf.setFont('helvetica', fontStyle)
               pdf.setFontSize(fontSize)
               pdf.setTextColor(color[0], color[1], color[2])
             }
@@ -5423,7 +5447,7 @@ export function buildPracticePdfDocument(
             const hasHeaders = pb.headers.length > 0
             const headerLines = hasHeaders
               ? pb.headers.map((h) => {
-                  pdf.setFont('times', 'bold')
+                  pdf.setFont('helvetica', 'bold')
                   pdf.setFontSize(8)
                   return pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(h)).toUpperCase(), Math.max(10, colW - 4))
                 })
@@ -5436,7 +5460,7 @@ export function buildPracticePdfDocument(
               const row = normalizeTableRow(rawRow, numCols)
               const cellLines = row.map((cell) => {
                 const txt = sanitizeForPdfText(cleanCellText(cell.replace(/<br\s*\/?>/gi, '\n')))
-                pdf.setFont('times', 'normal')
+                pdf.setFont('helvetica', 'normal')
                 pdf.setFontSize(8)
                 return pdf.splitTextToSize(txt, Math.max(10, colW - 4))
               })
@@ -5451,7 +5475,7 @@ export function buildPracticePdfDocument(
                 pdf.setDrawColor(203, 213, 225)
                 pdf.setLineWidth(0.25)
                 pdf.rect(marginLeft + cIdx * colW, py, colW, headerH, 'FD')
-                pdf.setFont('times', 'bold')
+                pdf.setFont('helvetica', 'bold')
                 pdf.setFontSize(8)
                 pdf.setTextColor(15, 23, 42)
                 headerLines[cIdx].forEach((hl: string, lIdx: number) => {
@@ -5481,7 +5505,7 @@ export function buildPracticePdfDocument(
                 pdf.setDrawColor(203, 213, 225)
                 pdf.setLineWidth(0.25)
                 pdf.rect(marginLeft + cIdx * colW, py, colW, rMeta.rowH, 'FD')
-                pdf.setFont('times', 'normal')
+                pdf.setFont('helvetica', 'normal')
                 pdf.setFontSize(8)
                 pdf.setTextColor(30, 41, 59)
                 rMeta.cellLines[cIdx].forEach((cl: string, lIdx: number) => {
@@ -5525,7 +5549,7 @@ export function buildPracticePdfDocument(
   const footerY = pageHeight - 5
   for (let p = 1; p <= totalPages; p++) {
     pdf.setPage(p)
-    pdf.setFont('times', 'normal')
+    pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(7)
     pdf.setTextColor(148, 163, 184)
     pdf.text('Documento Curricular Oficial — Generado para uso docente', marginLeft, footerY)
@@ -5596,11 +5620,76 @@ export async function downloadPdfDoc(
   const letterhead = getSavedLetterhead()
   if (letterhead?.firmName) eduMeta.schoolName = letterhead.firmName
   if (letterhead?.attorneyName) eduMeta.teacherName = letterhead.attorneyName
+  const cleanSchoolName = eduMeta.schoolName.replace(/^[\s\-–—]+/, '').trim() || 'Institución Educativa'
+  const docBadge = resolvePedagogicalDocBadge(content, title)
 
   let currentY = marginTop
 
-  const addHeader = (_pageNum: number) => {
-    // Encabezado Institucional MINEDU para Documentos Generales (Sesiones, Unidades, Rúbricas)
+  // Encabezado Oficial Institucional MINEDU en Página 1 (idéntico al Word: caja blanca + badge azul marino #1E3A8A)
+  const drawFirstPageHeaderBox = () => {
+    const boxY = marginTop
+    const boxH = 19
+    const badgeW = 54
+    const leftW = contentWidth - badgeW
+
+    // Caja principal con borde #CBD5E1
+    pdf.setDrawColor(203, 213, 225)
+    pdf.setLineWidth(0.3)
+    pdf.setFillColor(255, 255, 255)
+    pdf.rect(marginLeft, boxY, leftW, boxH, 'FD')
+
+    // Badge azul marino #1E3A8A a la derecha
+    pdf.setFillColor(30, 58, 138)
+    pdf.rect(marginLeft + leftW, boxY, badgeW, boxH, 'F')
+    pdf.setDrawColor(203, 213, 225)
+    pdf.rect(marginLeft + leftW, boxY, badgeW, boxH, 'S')
+
+    let textX = marginLeft + 4
+    if (eduMeta.schoolLogo) {
+      try {
+        pdf.addImage(eduMeta.schoolLogo, 'PNG', marginLeft + 3, boxY + 3, 13, 13)
+        textX = marginLeft + 18.5
+      } catch {}
+    }
+
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(9.5)
+    pdf.setTextColor(30, 41, 59)
+    const schoolLine = pdf.splitTextToSize(sanitizeForPdfText(cleanSchoolName).toUpperCase(), leftW - (textX - marginLeft) - 3)[0] || cleanSchoolName.toUpperCase()
+    pdf.text(schoolLine, textX, boxY + 6.2)
+
+    pdf.setFont('helvetica', 'normal')
+    pdf.setFontSize(7.8)
+    pdf.setTextColor(71, 85, 105)
+    const line1 = pdf.splitTextToSize(
+      sanitizeForPdfText(`Área: ${eduMeta.area}   |   Grado y Sección: ${eduMeta.gradeSection}`),
+      leftW - (textX - marginLeft) - 3
+    )[0] || ''
+    pdf.text(line1, textX, boxY + 11.2)
+
+    const line2 = pdf.splitTextToSize(
+      sanitizeForPdfText(`Docente: ${eduMeta.teacherName}   |   Año Lectivo: ${eduMeta.year}`),
+      leftW - (textX - marginLeft) - 3
+    )[0] || ''
+    pdf.text(line2, textX, boxY + 15.6)
+
+    // Texto del badge azul marino centrado
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(8.5)
+    pdf.setTextColor(255, 255, 255)
+    const badgeLines = pdf.splitTextToSize(sanitizeForPdfText(docBadge), badgeW - 6)
+    const badgeStartY = boxY + (boxH - (badgeLines.length - 1) * 3.8) / 2 + 1.2
+    badgeLines.forEach((bl: string, idx: number) => {
+      const bw = pdf.getTextWidth(bl)
+      pdf.text(bl, marginLeft + leftW + (badgeW - bw) / 2, badgeStartY + idx * 3.8)
+    })
+
+    return boxY + boxH + 6
+  }
+
+  const addHeader = (pageNum: number) => {
+    if (pageNum === 1) return
+    // Encabezado compacto en páginas siguientes (2+)
     let textX = marginLeft
     if (eduMeta.schoolLogo) {
       try {
@@ -5612,7 +5701,7 @@ export async function downloadPdfDoc(
     pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(9.5)
     pdf.setTextColor(30, 41, 59)
-    pdf.text(sanitizeForPdfText(eduMeta.schoolName).toUpperCase(), textX, 14)
+    pdf.text(sanitizeForPdfText(cleanSchoolName).toUpperCase(), textX, 14)
 
     pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(7.5)
@@ -5637,7 +5726,7 @@ export async function downloadPdfDoc(
     pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(7.5)
     pdf.setTextColor(148, 163, 184)
-    pdf.text(sanitizeForPdfText(`${eduMeta.schoolName} · Planificación Curricular CNEB / MINEDU`), marginLeft, footerY + 1.5)
+    pdf.text(sanitizeForPdfText(`${cleanSchoolName} · Planificación Curricular CNEB / MINEDU`), marginLeft, footerY + 1.5)
 
     const pageStr = `Página ${pageNum} de ${totalPages}`
     const pageStrWidth = pdf.getTextWidth(pageStr)
@@ -5645,7 +5734,7 @@ export async function downloadPdfDoc(
     pdf.text(pageStr, pageX, footerY + 1.5)
   }
 
-  currentY = 27
+  currentY = drawFirstPageHeaderBox()
 
   const cleanContent = sanitizeTerminalBoxChars(replaceLetterheadPlaceholders(content, letterhead))
   const blocks = parseDocumentBlocks(cleanContent)
@@ -5664,7 +5753,7 @@ export async function downloadPdfDoc(
             currentY = 27
           }
         }
-        pdf.setFont('times', 'bold')
+        pdf.setFont('helvetica', 'bold')
         pdf.setFontSize(12.5)
         pdf.setTextColor(10, 10, 10)
         const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)).toUpperCase(), safeTextWidth)
@@ -5683,7 +5772,7 @@ export async function downloadPdfDoc(
       }
 
       case 'SUMILLA': {
-        pdf.setFont('times', 'bold')
+        pdf.setFont('helvetica', 'bold')
         pdf.setFontSize(9.5)
         pdf.setTextColor(20, 20, 20)
         const sumillaWidth = 95
@@ -5707,7 +5796,7 @@ export async function downloadPdfDoc(
         currentY += 2.5
         for (const l of block.lines) {
           const isSub = l.trim().startsWith('(')
-          pdf.setFont('times', isSub ? 'italic' : 'bold')
+          pdf.setFont('helvetica', isSub ? 'italic' : 'bold')
           pdf.setFontSize(10)
           pdf.setTextColor(10, 10, 10)
           const raw = sanitizeForPdfText(cleanHeading(l))
@@ -5728,7 +5817,7 @@ export async function downloadPdfDoc(
 
       case 'CLAUSE': {
         currentY += 3.5
-        pdf.setFont('times', 'bold')
+        pdf.setFont('helvetica', 'bold')
         pdf.setFontSize(10.5)
         pdf.setTextColor(15, 15, 15)
         const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)), safeTextWidth)
@@ -5756,7 +5845,7 @@ export async function downloadPdfDoc(
             currentY = 27
           }
         }
-        pdf.setFont('times', 'bold')
+        pdf.setFont('helvetica', 'bold')
         pdf.setFontSize(isAnexo ? 12 : 10.5)
         pdf.setTextColor(15, 15, 15)
         const wrappedTitle = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)).toUpperCase(), safeTextWidth)
@@ -5775,7 +5864,7 @@ export async function downloadPdfDoc(
         })
         currentY += 1
 
-        pdf.setFont('times', 'normal')
+        pdf.setFont('helvetica', 'normal')
         pdf.setFontSize(10)
         pdf.setTextColor(30, 30, 30)
         for (const sl of block.sublines) {
@@ -5794,7 +5883,7 @@ export async function downloadPdfDoc(
       }
 
       case 'NUMBERED_ITEM': {
-        pdf.setFont('times', 'normal')
+        pdf.setFont('helvetica', 'normal')
         pdf.setFontSize(10)
         pdf.setTextColor(30, 30, 30)
         const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)), safeTextWidth)
@@ -5811,7 +5900,7 @@ export async function downloadPdfDoc(
       }
 
       case 'BULLET': {
-        pdf.setFont('times', 'normal')
+        pdf.setFont('helvetica', 'normal')
         pdf.setFontSize(10)
         pdf.setTextColor(30, 30, 30)
         for (const item of block.items) {
@@ -5823,9 +5912,9 @@ export async function downloadPdfDoc(
               currentY = 27
             }
             if (idx === 0) {
-              pdf.setFont('times', 'bold')
+              pdf.setFont('helvetica', 'bold')
               pdf.text('•', marginLeft + 2, currentY)
-              pdf.setFont('times', 'normal')
+              pdf.setFont('helvetica', 'normal')
             }
             pdf.text(wl, marginLeft + 6, currentY)
             currentY += 4.8
@@ -5836,7 +5925,7 @@ export async function downloadPdfDoc(
       }
 
       case 'CHECKBOX_LIST': {
-        pdf.setFont('times', 'normal')
+        pdf.setFont('helvetica', 'normal')
         pdf.setFontSize(10)
         pdf.setTextColor(30, 30, 30)
         for (const item of block.items) {
@@ -5856,7 +5945,7 @@ export async function downloadPdfDoc(
       }
 
       case 'FIELD': {
-        pdf.setFont('times', 'normal')
+        pdf.setFont('helvetica', 'normal')
         pdf.setFontSize(9.5)
         pdf.setTextColor(20, 20, 20)
         for (const f of block.lines) {
@@ -5892,7 +5981,7 @@ export async function downloadPdfDoc(
           pdf.addPage()
           currentY = 27
         }
-        pdf.setFont('times', 'normal')
+        pdf.setFont('helvetica', 'normal')
         pdf.setFontSize(10)
         pdf.setTextColor(60, 60, 60)
         const sigLine = '____________________________________'
@@ -5908,7 +5997,7 @@ export async function downloadPdfDoc(
             pdf.addPage()
             currentY = 27
           }
-          pdf.setFont('times', 'bold')
+          pdf.setFont('helvetica', 'bold')
           pdf.setFontSize(9.5)
           pdf.setTextColor(20, 20, 20)
           const cleanSig = sanitizeForPdfText(cleanHeading(sl))
@@ -5931,7 +6020,7 @@ export async function downloadPdfDoc(
         const sigLine = '________________________________'
 
         // 1. Líneas de firma
-        pdf.setFont('times', 'normal')
+        pdf.setFont('helvetica', 'normal')
         pdf.setFontSize(10)
         pdf.setTextColor(60, 60, 60)
         pdf.text(sigLine, leftX - pdf.getTextWidth(sigLine) / 2, currentY)
@@ -5940,7 +6029,7 @@ export async function downloadPdfDoc(
 
         // 2. Nombres (Bold)
         if (block.data.left.name || block.data.right.name) {
-          pdf.setFont('times', 'bold')
+          pdf.setFont('helvetica', 'bold')
           pdf.setFontSize(9.5)
           pdf.setTextColor(20, 20, 20)
           if (block.data.left.name) {
@@ -5956,7 +6045,7 @@ export async function downloadPdfDoc(
 
         // 3. Documentos / DNIs
         if (block.data.left.docId || block.data.right.docId) {
-          pdf.setFont('times', 'normal')
+          pdf.setFont('helvetica', 'normal')
           pdf.setFontSize(9)
           pdf.setTextColor(50, 50, 50)
           if (block.data.left.docId) {
@@ -5972,7 +6061,7 @@ export async function downloadPdfDoc(
 
         // 4. Roles
         if (block.data.left.role || block.data.right.role) {
-          pdf.setFont('times', 'normal')
+          pdf.setFont('helvetica', 'normal')
           pdf.setFontSize(9)
           pdf.setTextColor(40, 40, 40)
           if (block.data.left.role) {
@@ -5988,7 +6077,7 @@ export async function downloadPdfDoc(
 
         // 5. Extras (si existen)
         if (block.data.left.extra || block.data.right.extra) {
-          pdf.setFont('times', 'italic')
+          pdf.setFont('helvetica', 'italic')
           pdf.setFontSize(8)
           pdf.setTextColor(80, 80, 80)
           if (block.data.left.extra) {
@@ -6022,7 +6111,7 @@ export async function downloadPdfDoc(
         const normalizedHeaders = hasHeaders ? normalizeTableRow(block.headers, numCols) : []
         const headerLinesPerCol = normalizedHeaders.map((h, colIdx) => {
           const w = colWidths[colIdx] || colWidths[0]
-          pdf.setFont('times', 'bold')
+          pdf.setFont('helvetica', 'bold')
           pdf.setFontSize(8.5)
           return pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(h)).toUpperCase(), Math.max(10, w - 4))
         })
@@ -6031,7 +6120,7 @@ export async function downloadPdfDoc(
 
         const tableRowMeta = block.rows.map((rawRow) => {
           if (isBannerTableRow(rawRow, numCols)) {
-            pdf.setFont('times', 'bold')
+            pdf.setFont('helvetica', 'bold')
             pdf.setFontSize(8.5)
             const bannerText = sanitizeForPdfText(cleanCellText(rawRow[0]))
             const bannerLines = pdf.splitTextToSize(bannerText, Math.max(20, contentWidth - 6))
@@ -6051,7 +6140,7 @@ export async function downloadPdfDoc(
             const w = colWidths[colIdx] || colWidths[0]
             const isLabelCol = (is2Col && colIdx === 0) || (is4ColKV && (colIdx === 0 || colIdx === 2))
             const isBold = isTotalRow || isLabelCol
-            pdf.setFont('times', isBold ? 'bold' : 'normal')
+            pdf.setFont('helvetica', isBold ? 'bold' : 'normal')
             pdf.setFontSize(8.0)
             const cellFormatted = cell.replace(/<br\s*\/?>/gi, '\n')
             const lines = cellFormatted.split('\n').map(l => cleanCellText(l)).filter(l => l.length > 0)
@@ -6080,7 +6169,7 @@ export async function downloadPdfDoc(
             pdf.setLineWidth(0.2)
             pdf.rect(curX, currentY, w, headerRowH, 'FD')
 
-            pdf.setFont('times', 'bold')
+            pdf.setFont('helvetica', 'bold')
             pdf.setFontSize(8.5)
             pdf.setTextColor(15, 23, 42) // Slate-900
 
@@ -6115,7 +6204,7 @@ export async function downloadPdfDoc(
             pdf.setDrawColor(203, 213, 225)
             pdf.setLineWidth(0.2)
             pdf.rect(marginLeft, currentY, contentWidth, rMeta.rowH, 'FD')
-            pdf.setFont('times', 'bold')
+            pdf.setFont('helvetica', 'bold')
             pdf.setFontSize(8.5)
             pdf.setTextColor(15, 23, 42)
             rMeta.cellLinesPerCol[0].forEach((lineText: string, lineIdx: number) => {
@@ -6145,7 +6234,7 @@ export async function downloadPdfDoc(
             pdf.setLineWidth(0.2)
             pdf.rect(curX, currentY, w, rMeta.rowH, 'FD')
 
-            pdf.setFont('times', isBold ? 'bold' : 'normal')
+            pdf.setFont('helvetica', isBold ? 'bold' : 'normal')
             pdf.setFontSize(8.0)
             pdf.setTextColor(30, 41, 59)
 
@@ -6203,7 +6292,7 @@ export async function downloadPdfDoc(
             currentY += imgHeight + 2
 
             if (block.alt) {
-              pdf.setFont('times', 'italic')
+              pdf.setFont('helvetica', 'italic')
               pdf.setFontSize(8.5)
               pdf.setTextColor(100, 100, 100)
               const cleanAlt = sanitizeForPdfText(block.alt)
@@ -6242,7 +6331,7 @@ export async function downloadPdfDoc(
             currentY += imgHeight + 2
 
             if (block.title) {
-              pdf.setFont('times', 'italic')
+              pdf.setFont('helvetica', 'italic')
               pdf.setFontSize(8.5)
               pdf.setTextColor(100, 100, 100)
               const cleanTitle = sanitizeForPdfText(block.title)
@@ -6273,7 +6362,7 @@ export async function downloadPdfDoc(
             pdf.addPage()
             currentY = 27
           }
-          pdf.setFont('times', 'bold')
+          pdf.setFont('helvetica', 'bold')
           pdf.setFontSize(12)
           pdf.setTextColor(15, 15, 15)
           const clean = sanitizeForPdfText(cleanHeading(block.text)).toUpperCase()
@@ -6286,7 +6375,7 @@ export async function downloadPdfDoc(
           currentY += 2
           break
         }
-        pdf.setFont('times', 'normal')
+        pdf.setFont('helvetica', 'normal')
         pdf.setFontSize(10)
         pdf.setTextColor(30, 30, 30)
         const wrapped = pdf.splitTextToSize(sanitizeForPdfText(cleanHeading(block.text)), safeTextWidth)

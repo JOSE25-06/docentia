@@ -734,8 +734,8 @@ export function classifyLine(line: string): LineKind {
 
   if (!t) return 'PLAIN'
 
-  // Imagen Markdown o directiva visual: ![alt](url) o [IMAGEN: url] (soporta URLs absolutas y /assets/knowledge/...)
-  if (/^!\[.*?\]\((?:https?:\/\/|\/assets\/)[^\s)]+\)$/.test(t) || /^\[(?:IMAGEN|DIBUJO|ILUSTRACI[OÓ]N):\s*(?:https?:\/\/|\/assets\/)[^\s\]]+\]$/i.test(t)) return 'IMAGE_MD'
+  // Imagen Markdown o directiva visual: ![alt](url) o [IMAGEN: url] (soporta URLs absolutas, /assets/knowledge/... y data:image/...)
+  if (/^!\[.*?\]\((?:https?:\/\/|\/assets\/|data:image\/)[^\s)]+\)$/.test(t) || /^\[(?:IMAGEN|DIBUJO|ILUSTRACI[OÓ]N):\s*(?:https?:\/\/|\/assets\/|data:image\/)[^\s\]]+\]$/i.test(t)) return 'IMAGE_MD'
 
   // Fila de tabla markdown (| Col 1 | Col 2 | o | Col 1 | Col 2 o |---|---|)
   if (t.startsWith('|') && t.includes('|', 1)) return 'TABLE_ROW'
@@ -1104,9 +1104,40 @@ export async function getImageDimensions(bytes: Uint8Array): Promise<{ width: nu
 // ─── CARGADOR ASÍNCRONO DE IMÁGENES EDUCATIVAS ───────────────────────────────
 export async function fetchImageAsUint8Array(url: string): Promise<Uint8Array | null> {
   try {
+    if (url.startsWith('data:image/svg+xml')) {
+      const commaIdx = url.indexOf(',')
+      if (commaIdx === -1) return null
+      const meta = url.slice(0, commaIdx)
+      const payload = url.slice(commaIdx + 1)
+      const svgText = meta.includes(';base64')
+        ? atob(payload)
+        : decodeURIComponent(payload)
+      const pngRes = await svgToHighResPngBuffer(svgText, 1000, 650)
+      return pngRes ? pngRes.buffer : null
+    }
+    if (url.startsWith('data:image/')) {
+      const commaIdx = url.indexOf(',')
+      if (commaIdx === -1) return null
+      const meta = url.slice(0, commaIdx)
+      const payload = url.slice(commaIdx + 1)
+      if (!meta.includes(';base64')) return null
+      const binary = atob(payload)
+      const bytes = new Uint8Array(binary.length)
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i)
+      }
+      return bytes
+    }
+
     const resolvedUrl = resolveAssetUrl(url)
     const res = await fetch(resolvedUrl)
     if (!res.ok) return null
+    const contentType = res.headers.get('content-type') || ''
+    if (contentType.includes('svg') || resolvedUrl.toLowerCase().endsWith('.svg')) {
+      const svgText = await res.text()
+      const pngRes = await svgToHighResPngBuffer(svgText, 1000, 650)
+      return pngRes ? pngRes.buffer : null
+    }
     const buf = await res.arrayBuffer()
     let bytes: any = new Uint8Array(buf)
     if (url.includes('pollinations.ai') || url.includes('pollinations')) {
@@ -6176,9 +6207,18 @@ export async function downloadPdfDoc(
               pdf.setFontSize(8.5)
               pdf.setTextColor(100, 100, 100)
               const cleanAlt = sanitizeForPdfText(block.alt)
-              const tw = pdf.getTextWidth(cleanAlt)
-              pdf.text(cleanAlt, marginLeft + (contentWidth - tw) / 2, currentY + 3)
-              currentY += 6
+              const wrappedAlt = pdf.splitTextToSize(cleanAlt, safeTextWidth)
+              currentY += 3
+              wrappedAlt.forEach((wl: string) => {
+                if (currentY > pageHeight - marginBottom - 10) {
+                  pdf.addPage()
+                  currentY = 27
+                }
+                const tw = pdf.getTextWidth(wl)
+                pdf.text(wl, marginLeft + (contentWidth - tw) / 2, currentY)
+                currentY += 3.8
+              })
+              currentY += 2
             }
           }
         } catch (e) {
@@ -6206,9 +6246,18 @@ export async function downloadPdfDoc(
               pdf.setFontSize(8.5)
               pdf.setTextColor(100, 100, 100)
               const cleanTitle = sanitizeForPdfText(block.title)
-              const tw = pdf.getTextWidth(cleanTitle)
-              pdf.text(cleanTitle, marginLeft + (contentWidth - tw) / 2, currentY + 3)
-              currentY += 6
+              const wrappedTitle = pdf.splitTextToSize(cleanTitle, safeTextWidth)
+              currentY += 3
+              wrappedTitle.forEach((wl: string) => {
+                if (currentY > pageHeight - marginBottom - 10) {
+                  pdf.addPage()
+                  currentY = 27
+                }
+                const tw = pdf.getTextWidth(wl)
+                pdf.text(wl, marginLeft + (contentWidth - tw) / 2, currentY)
+                currentY += 3.8
+              })
+              currentY += 2
             }
           }
         } catch (e) {

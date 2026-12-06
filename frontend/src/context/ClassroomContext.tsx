@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { api } from '@/lib/api'
+import { localCache } from '@/lib/localCache'
 import { useAuth } from '@/context/AuthContext'
 import type { Classroom, PedagogicalUnit, PedagogicalSessionItem, BimesterId } from '@/types'
 
@@ -145,6 +146,7 @@ interface ClassroomContextType {
   addSession: (session: Omit<PedagogicalSessionItem, 'id'>) => PedagogicalSessionItem
   deleteUnit: (unitId: string) => void
   deleteSession: (sessionId: string) => void
+  emptyClassroomFolders: (classroomId: string) => number
 
   isSelectorOpen: boolean
   setIsSelectorOpen: (open: boolean) => void
@@ -626,18 +628,19 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(keyClassrooms, JSON.stringify(filteredClassrooms))
     } catch {}
 
-    // 3. Limpieza en cascada de unidades y sesiones del aula eliminada
-    const filteredUnits = units.filter((u) => u.classroomId !== id)
-    setUnits(filteredUnits)
+    // 3. Limpieza en cascada de unidades, sesiones y chats recientes del aula eliminada
+    const normId = id || ''
+    const nextUnits = unitsRef.current.filter((u) => (u.classroomId || '') !== normId)
+    const nextSessions = sessionsRef.current.filter((s) => (s.classroomId || '') !== normId)
+    unitsRef.current = nextUnits
+    sessionsRef.current = nextSessions
+    setUnits(nextUnits)
+    setSessions(nextSessions)
     try {
-      localStorage.setItem(keyUnits, JSON.stringify(filteredUnits))
+      localStorage.setItem(keyUnits, JSON.stringify(nextUnits))
+      localStorage.setItem(keySessions, JSON.stringify(nextSessions))
     } catch {}
-
-    const filteredSessions = sessions.filter((s) => s.classroomId !== id)
-    setSessions(filteredSessions)
-    try {
-      localStorage.setItem(keySessions, JSON.stringify(filteredSessions))
-    } catch {}
+    cascadeDeleteConversations({ classroomId: normId, deleteAllInClassroom: true })
 
     // 4. Si el aula eliminada era la activa, cambiar a la siguiente disponible
     if (activeClassroomId === id) {
@@ -807,7 +810,62 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
     return newSession
   }
 
+  const cascadeDeleteConversations = (opts: {
+    convIds?: Array<string | undefined>
+    classroomId?: string
+    deleteAllInClassroom?: boolean
+    titles?: string[]
+  }) => {
+    const uid = user?.id || 'guest'
+    const idsToDelete = new Set<string>()
+    for (const cid of opts.convIds || []) {
+      if (cid) idsToDelete.add(cid)
+    }
+
+    const cachedConvs = localCache.getConversations(uid)
+    const normClassroomId = opts.classroomId !== undefined ? (opts.classroomId || '') : undefined
+    const normTitles = new Set(
+      (opts.titles || [])
+        .map((t) => (t || '').trim().toLowerCase().slice(0, 28))
+        .filter((t) => t.length >= 4)
+    )
+
+    for (const c of cachedConvs) {
+      if (opts.deleteAllInClassroom && normClassroomId !== undefined && (c.classroomId || '') === normClassroomId) {
+        idsToDelete.add(c.id)
+        continue
+      }
+      if (normTitles.size > 0 && (normClassroomId === undefined || (c.classroomId || '') === normClassroomId)) {
+        const cTitle = (c.title || '').trim().toLowerCase()
+        for (const t of normTitles) {
+          if (cTitle.includes(t) || t.includes(cTitle.slice(0, 24))) {
+            idsToDelete.add(c.id)
+            break
+          }
+        }
+      }
+    }
+
+    if (idsToDelete.size === 0) return
+
+    idsToDelete.forEach((convId) => {
+      localCache.markConversationDeleted(uid, convId)
+      localCache.removeConversation(uid, convId)
+      api.conversations.delete(convId).catch(() => {})
+    })
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(
+        new CustomEvent('skull:conversations-deleted', {
+          detail: { ids: Array.from(idsToDelete) },
+        })
+      )
+    }
+  }
+
   const deleteUnit = (unitId: string) => {
+    const targetUnit = unitsRef.current.find((u) => u.id === unitId)
+    const removedSessions = sessionsRef.current.filter((s) => s.unitId === unitId)
     const nextUnits = unitsRef.current.filter((u) => u.id !== unitId)
     const nextSessions = sessionsRef.current.filter((s) => s.unitId !== unitId)
     unitsRef.current = nextUnits
@@ -818,15 +876,56 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(getStorageKey(STORAGE_KEY_UNITS, user?.id), JSON.stringify(nextUnits))
       localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(nextSessions))
     } catch {}
+
+    // Eliminar también los chats de Recientes vinculados a esta carpeta/unidad (sin eliminar el salón)
+    cascadeDeleteConversations({
+      convIds: removedSessions.map((s) => s.conversationId),
+      classroomId: targetUnit?.classroomId ?? removedSessions[0]?.classroomId,
+      titles: removedSessions.map((s) => s.title),
+    })
+  }
+
+  const emptyClassroomFolders = (classroomId: string): number => {
+    const normId = classroomId || ''
+    const removedSessions = sessionsRef.current.filter((s) => (s.classroomId || '') === normId)
+    const nextUnits = unitsRef.current.filter((u) => (u.classroomId || '') !== normId)
+    const nextSessions = sessionsRef.current.filter((s) => (s.classroomId || '') !== normId)
+    unitsRef.current = nextUnits
+    sessionsRef.current = nextSessions
+    setUnits(nextUnits)
+    setSessions(nextSessions)
+    try {
+      localStorage.setItem(getStorageKey(STORAGE_KEY_UNITS, user?.id), JSON.stringify(nextUnits))
+      localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(nextSessions))
+    } catch {}
+
+    // Vaciar también todos los chats de Recientes de ese salón/carpetas, manteniendo el salón intacto
+    cascadeDeleteConversations({
+      convIds: removedSessions.map((s) => s.conversationId),
+      classroomId: normId,
+      deleteAllInClassroom: true,
+    })
+    return removedSessions.length
   }
 
   const deleteSession = (sessionId: string) => {
+    const targetSession = sessionsRef.current.find((s) => s.id === sessionId)
     const nextSessions = sessionsRef.current.filter((s) => s.id !== sessionId)
     sessionsRef.current = nextSessions
     setSessions(nextSessions)
     try {
       localStorage.setItem(getStorageKey(STORAGE_KEY_SESSIONS, user?.id), JSON.stringify(nextSessions))
     } catch {}
+
+    if (targetSession?.conversationId) {
+      const stillReferenced = nextSessions.some((s) => s.conversationId === targetSession.conversationId)
+      if (!stillReferenced) {
+        cascadeDeleteConversations({
+          convIds: [targetSession.conversationId],
+          classroomId: targetSession.classroomId,
+        })
+      }
+    }
   }
 
   return (
@@ -853,6 +952,7 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
         addSession,
         deleteUnit,
         deleteSession,
+        emptyClassroomFolders,
         isSelectorOpen,
         setIsSelectorOpen,
         openSelector: () => setIsSelectorOpen(true),

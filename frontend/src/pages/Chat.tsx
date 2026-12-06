@@ -551,6 +551,7 @@ export default function Chat() {
     updateClassroom,
     openSelector,
     activePeriod,
+    units,
     sessions,
     getUnitsForClassroom,
     addUnit,
@@ -591,11 +592,27 @@ export default function Chat() {
     const onUsageUpdated = () => {
       setTimeout(refreshUsageInfo, 350)
     }
+    const onConversationsDeleted = (e: Event) => {
+      const detail = (e as CustomEvent<{ ids?: string[] }>).detail
+      const deletedList = Array.isArray(detail?.ids) ? detail.ids : []
+      if (deletedList.length === 0) return
+      const deletedSet = new Set(deletedList)
+      loadConvsSeqRef.current += 1
+      setConversations((prev) => prev.filter((c) => !deletedSet.has(c.id)))
+      if (currentConvIdRef.current && deletedSet.has(currentConvIdRef.current)) {
+        currentConvIdRef.current = undefined
+        setConversationId(undefined)
+        setMessages([])
+        messagesRef.current = []
+      }
+    }
     window.addEventListener('skull:profile-updated', onProfileUpdated)
     window.addEventListener('skull:usage-updated', onUsageUpdated)
+    window.addEventListener('skull:conversations-deleted', onConversationsDeleted)
     return () => {
       window.removeEventListener('skull:profile-updated', onProfileUpdated)
       window.removeEventListener('skull:usage-updated', onUsageUpdated)
+      window.removeEventListener('skull:conversations-deleted', onConversationsDeleted)
     }
   }, [refreshUsageInfo])
 
@@ -672,6 +689,10 @@ export default function Chat() {
 
   const activeClassroomSessionsCount = activeClassroomSessions.length
   const totalPortfolioSessionsCount = sessions.length
+  const totalSalonsCount = useMemo(() => {
+    const hasGeneral = units.some((u) => !u.classroomId) || sessions.some((s) => !s.classroomId)
+    return classrooms.length + (hasGeneral ? 1 : 0)
+  }, [classrooms.length, units, sessions])
 
   const areaCompetencies = useMemo(() => {
     return getCnebAreaCompetencies(activeSkill.id)
@@ -2383,7 +2404,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                 <BookOpen size={18} />
               </button>
 
-              {/* Acceso rápido: Carpeta Docente (Unidades) */}
+              {/* Acceso rápido: Mis Salones y Carpetas */}
               <button
                 type="button"
                 onClick={() => setWorkspaceView('portfolio')}
@@ -2392,7 +2413,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                     ? 'bg-[#1D4ED8] text-white shadow-xs'
                     : 'text-slate-300 hover:text-white hover:bg-white/10'
                 }`}
-                title="Carpeta Docente (Unidades y Bimestres)"
+                title="Mis Salones (Salones, Carpetas y Mensajes)"
               >
                 <FolderOpen size={18} />
               </button>
@@ -2826,11 +2847,11 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                     ? 'bg-[#1D4ED8] text-white shadow-xs'
                     : 'text-slate-600 hover:text-[#071739]'
                 }`}
-                title={`Carpeta Docente: ${totalPortfolioSessionsCount} documento(s) guardado(s) (${activeClassroomSessionsCount} en la carpeta actual)`}
+                title={`Mis Salones: ${totalSalonsCount} salón(es) · ${units.length} carpeta(s) · ${totalPortfolioSessionsCount} mensaje(s) (${activeClassroomSessionsCount} en el salón actual)`}
               >
-                <FolderOpen size={13} className="flex-shrink-0" />
-                <span className="sm:hidden">Carpeta</span>
-                <span className="hidden sm:inline">Carpeta Docente</span>
+                <School size={13} className="flex-shrink-0" />
+                <span className="sm:hidden">Salones</span>
+                <span className="hidden sm:inline">Mis Salones</span>
                 <span
                   className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
                     workspaceView === 'portfolio'
@@ -2838,7 +2859,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                       : 'bg-blue-100 text-[#1D4ED8]'
                   }`}
                 >
-                  {totalPortfolioSessionsCount}
+                  {totalSalonsCount}
                 </span>
               </button>
             </nav>
@@ -2872,7 +2893,18 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
         >
           {workspaceView === 'portfolio' ? (
             <ClassroomPortfolioView
+              initialView="grid"
               onOpenChatWithPrompt={handleOpenPortfolioItemInChat}
+              onOpenConversation={(convId) => {
+                const found =
+                  conversations.find((c) => c.id === convId) ||
+                  localCache.getConversations(currentUserId).find((c) => c.id === convId)
+                if (found) {
+                  handleSelectConversation(found)
+                } else {
+                  setWorkspaceView('assistant')
+                }
+              }}
               onBackToAssistant={() => setWorkspaceView('assistant')}
             />
           ) : messages.length === 0 ? (

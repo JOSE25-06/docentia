@@ -70,28 +70,25 @@ export default function ClassroomPortfolioView({
     addSession,
     deleteUnit,
     deleteSession,
+    units,
+    sessions,
     openSelector,
   } = useClassroom()
 
   const [viewMode, setViewMode] = useState<'grid' | 'detail'>(initialView)
   const [classroomToDelete, setClassroomToDelete] = useState<Classroom | null>(null)
-  const [confirmTarget, setConfirmTarget] = useState<{ kind: 'unit' | 'session'; id: string; title: string } | null>(null)
+  const [confirmTarget, setConfirmTarget] = useState<{ kind: 'unit' | 'session' | 'folder'; id: string; title: string } | null>(null)
 
   const activePeriodsList = useMemo(() => {
     return periodRegime === 'trimestral' ? TRIMESTERS : BIMESTERS
   }, [periodRegime])
 
-  const [selectedBimester, setSelectedBimester] = useState<BimesterId>(() => {
-    if (activePeriod && (activePeriod.startsWith('B') || activePeriod.startsWith('T'))) {
-      return activePeriod as BimesterId
-    }
-    return periodRegime === 'trimestral' ? 'T1' : 'B1'
-  })
+  const [selectedBimester, setSelectedBimester] = useState<BimesterId | 'ALL'>('ALL')
   const [collapsedUnits, setCollapsedUnits] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
-    if (activePeriod && (activePeriod.startsWith('B') || activePeriod.startsWith('T'))) {
-      setSelectedBimester(activePeriod as BimesterId)
+    if (activePeriod === 'LIBRE') {
+      setSelectedBimester('ALL')
     }
   }, [activePeriod])
 
@@ -189,7 +186,31 @@ export default function ClassroomPortfolioView({
     }
   }, [unitAreaCompetencies, unitCompetence])
 
-  const currentUnits = getUnitsForClassroom(activeClassroom.id, selectedBimester)
+  const allClassroomUnits = getUnitsForClassroom(activeClassroom.id)
+  const currentUnits =
+    selectedBimester === 'ALL'
+      ? allClassroomUnits
+      : getUnitsForClassroom(activeClassroom.id, selectedBimester)
+
+  const allClassroomSessions = useMemo(
+    () => sessions.filter((s) => s.classroomId === activeClassroom.id),
+    [sessions, activeClassroom.id]
+  )
+
+  const orphanClassroomSessions = useMemo(() => {
+    const unitIds = new Set(allClassroomUnits.map((u) => u.id))
+    return allClassroomSessions.filter((s) => !unitIds.has(s.unitId))
+  }, [allClassroomUnits, allClassroomSessions])
+
+  const classroomIdSet = useMemo(() => new Set(classrooms.map((c) => c.id)), [classrooms])
+  const generalUnits = useMemo(
+    () => units.filter((u) => !u.classroomId || !classroomIdSet.has(u.classroomId)),
+    [units, classroomIdSet]
+  )
+  const generalSessions = useMemo(
+    () => sessions.filter((s) => !s.classroomId || !classroomIdSet.has(s.classroomId)),
+    [sessions, classroomIdSet]
+  )
 
   const normalizedSearch = searchQuery.trim().toLowerCase()
   const hasActiveFilters = Boolean(normalizedSearch) || filterArea !== 'ALL' || filterType !== 'ALL'
@@ -258,7 +279,13 @@ export default function ClassroomPortfolioView({
 
   const handleConfirmTargetDelete = () => {
     if (!confirmTarget) return
-    if (confirmTarget.kind === 'unit') {
+    if (confirmTarget.kind === 'folder') {
+      const targetUnits = units.filter((u) => u.classroomId === confirmTarget.id)
+      const targetSessions = sessions.filter((s) => s.classroomId === confirmTarget.id)
+      targetUnits.forEach((u) => deleteUnit(u.id))
+      targetSessions.forEach((s) => deleteSession(s.id))
+      toast.success(`Carpeta "${confirmTarget.title}" vaciada (${targetSessions.length} documento(s) eliminados).`)
+    } else if (confirmTarget.kind === 'unit') {
       deleteUnit(confirmTarget.id)
       toast.success(`Unidad "${confirmTarget.title}" eliminada.`)
     } else {
@@ -279,9 +306,12 @@ export default function ClassroomPortfolioView({
       ? (cleanTitle.toLowerCase().startsWith('unidad 0') ? cleanTitle : `Unidad 0: ${cleanTitle}`)
       : (cleanTitle.startsWith('Unidad') ? cleanTitle : `Unidad ${nextUnitNum}: ${cleanTitle}`)
 
+    const effectiveUnitBimester: BimesterId =
+      selectedBimester === 'ALL' ? (periodRegime === 'trimestral' ? 'T1' : 'B1') : selectedBimester
+
     addUnit({
       classroomId: activeClassroom.id,
-      bimester: selectedBimester,
+      bimester: effectiveUnitBimester,
       unitNumber: nextUnitNum,
       title: formattedTitle,
       durationWeeks: unitWeeks,
@@ -354,10 +384,13 @@ export default function ClassroomPortfolioView({
     e.preventDefault()
     if (!addSessionUnitId || !sessionTitle.trim()) return
 
+    const effectiveSessionBimester: BimesterId =
+      selectedBimester === 'ALL' ? (periodRegime === 'trimestral' ? 'T1' : 'B1') : selectedBimester
+
     addSession({
       unitId: addSessionUnitId,
       classroomId: activeClassroom.id,
-      bimester: selectedBimester,
+      bimester: effectiveSessionBimester,
       area: sessionArea,
       agentId: sessionAgentId,
       title: sessionTitle.trim(),
@@ -446,12 +479,16 @@ export default function ClassroomPortfolioView({
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank')
   }
 
-  const handleDownloadBimesterPortfolio = async (bimesterId: BimesterId) => {
-    const bimObj = activePeriodsList.find((b) => b.id === bimesterId) || activePeriodsList[0]
-    const bimesterUnits = getUnitsForClassroom(activeClassroom.id, bimesterId)
+  const handleDownloadBimesterPortfolio = async (bimesterId: BimesterId | 'ALL') => {
+    const bimObj = bimesterId === 'ALL'
+      ? { id: 'ALL' as const, label: 'Todos los Periodos', season: 'Año Lectivo 2026' }
+      : (activePeriodsList.find((b) => b.id === bimesterId) || activePeriodsList[0])
+    const bimesterUnits = bimesterId === 'ALL'
+      ? getUnitsForClassroom(activeClassroom.id)
+      : getUnitsForClassroom(activeClassroom.id, bimesterId)
 
     if (bimesterUnits.length === 0) {
-      toast.info(`Aún no hay unidades registradas en el ${bimObj.label}. Crea una unidad primero para generar la carpeta.`)
+      toast.info(`Aún no hay unidades registradas en ${bimObj.label}. Crea una unidad primero para generar la carpeta.`)
       return
     }
 
@@ -507,8 +544,8 @@ export default function ClassroomPortfolioView({
     }
   }
 
-  // Si el docente no tiene salones creados, mostrar pantalla limpia de bienvenida
-  if (classrooms.length === 0) {
+  // Si el docente no tiene salones NI materiales guardados, mostrar bienvenida limpia
+  if (classrooms.length === 0 && sessions.length === 0 && units.length === 0) {
     return (
       <div className="max-w-2xl w-full mx-auto py-10 px-4 text-center space-y-4">
         {onBackToAssistant && (
@@ -596,7 +633,7 @@ export default function ClassroomPortfolioView({
         </div>
 
         {/* Grilla de Tarjetas de Aulas o Estado Vacío */}
-        {sortedClassrooms.length === 0 ? (
+        {sortedClassrooms.length === 0 && generalSessions.length === 0 && generalUnits.length === 0 ? (
           <div className="bg-white border-2 border-dashed border-slate-200 rounded-3xl p-8 sm:p-12 text-center max-w-xl mx-auto shadow-sm my-4">
             <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 text-[#1D4ED8] flex items-center justify-center mx-auto mb-4">
               <School size={32} />
@@ -718,6 +755,76 @@ export default function ClassroomPortfolioView({
               )
             })}
 
+            {/* Carpeta General (documentos guardados sin salón asignado) */}
+            {(generalSessions.length > 0 || generalUnits.length > 0) && (
+              <div
+                onClick={() => {
+                  setActiveClassroomId('')
+                  setViewMode('detail')
+                }}
+                className={`group relative p-5 rounded-2xl border transition-all duration-200 cursor-pointer flex flex-col justify-between min-h-[210px] ${
+                  !activeClassroom.id
+                    ? 'bg-white border-[#1D4ED8] shadow-elevated ring-2 ring-blue-600/15'
+                    : 'bg-white hover:bg-[#F8FAFC]/60 border-slate-200 hover:border-[#2563EB] shadow-card-premium hover:shadow-elevated hover:-translate-y-1'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2.5">
+                    <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full border bg-[#EFF6FF] text-[#1D4ED8] border-blue-200">
+                      Carpeta General
+                    </span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setConfirmTarget({
+                          kind: 'folder',
+                          id: '',
+                          title: 'Carpeta General (Sin Salón)',
+                        })
+                      }}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all cursor-pointer flex-shrink-0"
+                      title="Vaciar y eliminar todos los documentos de la Carpeta General"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-3 mb-3 min-w-0">
+                    <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 border bg-[#EFF6FF] text-[#1D4ED8] border-blue-200">
+                      <FolderOpen size={20} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-bold text-[#071739] leading-snug group-hover:text-[#1D4ED8] transition-colors">
+                        Carpeta Docente General
+                      </h3>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Sesiones y documentos sin salón asignado
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 py-2.5 px-3 rounded-xl bg-[#F8FAFC] border border-slate-200 text-center">
+                    <div>
+                      <p className="text-xs font-bold text-[#071739]">{generalUnits.length}</p>
+                      <p className="text-[10px] text-slate-500">Carpetas / Unidades</p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-[#1D4ED8]">{generalSessions.length}</p>
+                      <p className="text-[10px] text-slate-500">Documentos</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between mt-3 text-[11px] text-slate-400 font-medium">
+                  <span>Clic para abrir y ver</span>
+                  <span className="text-[#1D4ED8] font-semibold bg-[#EFF6FF] px-2 py-0.5 rounded-full text-[10px]">
+                    Abrir carpeta →
+                  </span>
+                </div>
+              </div>
+            )}
+
             {/* Tarjeta rápida para registrar otra aula */}
             <div
               onClick={openSelector}
@@ -773,12 +880,42 @@ export default function ClassroomPortfolioView({
             type="button"
             onClick={() => setViewMode('grid')}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1D4ED8] bg-[#EFF6FF] hover:bg-[#DBEAFE] border border-blue-200 px-3.5 py-2 rounded-full transition-all cursor-pointer"
-            title="Ver todas tus aulas y cambiar de salón"
+            title="Ver todas tus carpetas y salones"
           >
             <School size={14} className="text-[#1D4ED8]" />
-            <span>Ver todos mis salones ({classrooms.length})</span>
+            <span>
+              Ver todas las carpetas ({classrooms.length + (generalSessions.length > 0 || generalUnits.length > 0 ? 1 : 0)})
+            </span>
           </button>
+          {classrooms.length === 0 && (
+            <button
+              type="button"
+              onClick={openSelector}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] px-3.5 py-2 rounded-full transition-all cursor-pointer shadow-xs"
+            >
+              <Plus size={14} />
+              <span>Registrar Salón</span>
+            </button>
+          )}
         </div>
+
+        {(allClassroomUnits.length > 0 || allClassroomSessions.length > 0) && (
+          <button
+            type="button"
+            onClick={() =>
+              setConfirmTarget({
+                kind: 'folder',
+                id: activeClassroom.id,
+                title: activeClassroom.id ? activeClassroom.name : 'Carpeta Docente General',
+              })
+            }
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3.5 py-2 rounded-full transition-all cursor-pointer"
+            title="Eliminar todas las unidades y documentos de esta carpeta"
+          >
+            <Trash2 size={13} />
+            <span>Vaciar carpeta ({allClassroomSessions.length})</span>
+          </button>
+        )}
       </div>
 
       {/* 1. Header Banner of the Active Classroom (Editorial White + Royal Left Accent) */}
@@ -816,7 +953,7 @@ export default function ClassroomPortfolioView({
               title="Descargar dossier consolidado del bimestre en Word para Dirección / UGEL"
             >
               {isExportingBimester ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-              <span>{isExportingBimester ? 'Generando Carpeta...' : `Exportar ${selectedBimester} Word`}</span>
+              <span>{isExportingBimester ? 'Generando Carpeta...' : selectedBimester === 'ALL' ? 'Exportar Todo Word' : `Exportar ${selectedBimester} Word`}</span>
             </button>
             {(!currentUnits.some((u) => u.unitNumber === 0) && (selectedBimester === 'B1' || selectedBimester === 'T1')) && (
               <button
@@ -956,6 +1093,27 @@ export default function ClassroomPortfolioView({
       {/* 2. Bimesters/Trimesters Tabs Navigator */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+          <button
+            type="button"
+            onClick={() => setSelectedBimester('ALL')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer border whitespace-nowrap ${
+              selectedBimester === 'ALL'
+                ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-xs'
+                : 'bg-white hover:bg-[#F8FAFC] text-slate-600 border-slate-200 hover:border-[#2563EB] hover:text-[#071739]'
+            }`}
+          >
+            <span>Todos los periodos</span>
+            <span
+              className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
+                selectedBimester === 'ALL'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#EFF6FF] text-[#1D4ED8]'
+              }`}
+            >
+              {allClassroomSessions.length}
+            </span>
+          </button>
+
           {activePeriodsList.map((bim) => {
             const isSelected = selectedBimester === bim.id
             const count = getUnitsForClassroom(activeClassroom.id, bim.id).length
@@ -1092,13 +1250,15 @@ export default function ClassroomPortfolioView({
       )}
 
       {/* 3. Units & Sessions List for the Active Classroom */}
-      {currentUnits.length === 0 ? (
+      {currentUnits.length === 0 && orphanClassroomSessions.length === 0 ? (
         <div className="text-center py-14 px-6 bg-white rounded-2xl border border-dashed border-slate-300 max-w-lg mx-auto shadow-2xs">
           <div className="w-14 h-14 rounded-2xl bg-[#EFF6FF] border border-blue-200 text-[#1D4ED8] flex items-center justify-center mx-auto mb-3">
             <FolderOpen size={26} />
           </div>
           <h3 className="text-sm font-bold text-[#071739] mb-1">
-            Aún no hay unidades en {activePeriodsList.find((b) => b.id === selectedBimester)?.label || selectedBimester}
+            {selectedBimester === 'ALL'
+              ? `Aún no hay materiales en ${activeClassroom.name}`
+              : `Aún no hay unidades en ${activePeriodsList.find((b) => b.id === selectedBimester)?.label || selectedBimester}`}
           </h3>
           <p className="text-xs text-slate-600 mb-5">
             Crea una Unidad Didáctica para guardar ordenadamente las sesiones, fichas y rúbricas de {activeClassroom.name}.
@@ -1112,7 +1272,7 @@ export default function ClassroomPortfolioView({
             <span>Crear Unidad 1 en este Periodo</span>
           </button>
         </div>
-      ) : filteredUnitsData.length === 0 ? (
+      ) : filteredUnitsData.length === 0 && orphanClassroomSessions.length === 0 ? (
         <div className="text-center py-12 px-6 bg-white rounded-2xl border border-dashed border-slate-300 max-w-lg mx-auto shadow-2xs">
           <p className="text-sm font-semibold text-[#071739] mb-1">
             No encontramos materiales con esos filtros
@@ -1352,6 +1512,83 @@ export default function ClassroomPortfolioView({
               </div>
             )
           })}
+
+          {orphanClassroomSessions.length > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200/90 shadow-card-premium overflow-hidden">
+              <div className="p-4 sm:p-5 flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 border bg-[#EFF6FF] border-blue-200 text-[#1D4ED8]">
+                    <FolderOpen size={19} />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-base font-bold text-[#071739]">
+                      Documentos Guardados ({orphanClassroomSessions.length})
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Sesiones, fichas y rúbricas guardadas directamente desde el Asistente IA
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="p-4 sm:p-5 bg-[#F8FAFC] space-y-2.5">
+                {orphanClassroomSessions.map((session) => {
+                  const agent = getAgent(session.agentId)
+                  return (
+                    <div
+                      key={session.id}
+                      className="p-3 sm:p-3.5 rounded-xl bg-white border border-slate-200 hover:border-[#2563EB] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="w-8 h-8 rounded-full overflow-hidden border border-blue-200 flex-shrink-0 bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center font-bold text-xs">
+                          {agent?.name?.[0] || session.area[0]}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[10px] font-bold text-[#1D4ED8] bg-[#EFF6FF] px-2 py-0.5 rounded border border-blue-200">
+                            {session.area}
+                          </span>
+                          <p className="text-xs font-bold text-[#071739] mt-1 truncate">{session.title}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenInChat(session)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-blue-200 transition-all flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <MessageSquare size={13} />
+                          <span>Ir al Chat</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadWord(session)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-slate-50 text-[#071739] border border-slate-200 transition-all flex items-center gap-1 cursor-pointer"
+                        >
+                          <Download size={13} className="text-[#1D4ED8]" />
+                          <span>Word</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPdf(session)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-white hover:bg-rose-50 text-[#071739] border border-slate-200 transition-all flex items-center gap-1 cursor-pointer"
+                        >
+                          <FileText size={13} className="text-rose-600" />
+                          <span>PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmTarget({ kind: 'session', id: session.id, title: session.title })}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                          title="Eliminar documento"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1784,9 +2021,17 @@ export default function ClassroomPortfolioView({
       <ConfirmModal
         variant="light"
         isOpen={Boolean(confirmTarget)}
-        title={confirmTarget?.kind === 'unit' ? '¿Eliminar esta unidad didáctica?' : '¿Eliminar esta sesión o documento?'}
+        title={
+          confirmTarget?.kind === 'folder'
+            ? '¿Vaciar toda esta carpeta?'
+            : confirmTarget?.kind === 'unit'
+            ? '¿Eliminar esta unidad didáctica?'
+            : '¿Eliminar esta sesión o documento?'
+        }
         description={
-          confirmTarget?.kind === 'unit'
+          confirmTarget?.kind === 'folder'
+            ? `Se eliminarán todas las unidades y documentos guardados en "${confirmTarget.title}". Esta acción no se puede deshacer.`
+            : confirmTarget?.kind === 'unit'
             ? `Se eliminará "${confirmTarget.title}" y todas sus sesiones asociadas en este salón. Esta acción no se puede deshacer.`
             : `Se eliminará "${confirmTarget?.title || ''}" de la unidad didáctica. Esta acción no se puede deshacer.`
         }

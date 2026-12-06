@@ -148,4 +148,44 @@ describe('RAG Engine & Pedagogical Grounding Module', () => {
       expect(output).toContain('RVM N° 094-2020-MINEDU');
     });
   });
+
+  describe('Peruvian Education Legal & Normative RAG', () => {
+    it('retrieves D.S. 004-2018-MINEDU and Ley 30403 for convivencia escolar and bullying queries', () => {
+      const chunks = searchLocalKnowledgeChunks(
+        'andres',
+        'protocolo de convivencia escolar frente a casos de acoso escolar bullying y disciplina positiva',
+        4
+      );
+      expect(chunks.some((c) => c.id === 'norm-ds-004-2018-convivencia')).toBe(true);
+    });
+
+    it('retrieves DUA and Ley 29973 normative chunks for inclusion and NEE queries', () => {
+      const chunks = searchLocalKnowledgeChunks(
+        'lucia',
+        'adaptaciones curriculares con diseño universal para el aprendizaje DUA y NEE',
+        4
+      );
+      expect(chunks.some((c) => c.id === 'norm-inclusion-dua-29973')).toBe(true);
+    });
+
+    it('includes at least one Peruvian normative anchor in getHybridRagContext', async () => {
+      delete process.env.DATABASE_URL;
+      process.env.RAG_ENABLED = 'true';
+      const ctx = await getHybridRagContext(
+        'mateo',
+        'sesión de aprendizaje sobre ecuaciones lineales con evaluación formativa',
+        '1° Secundaria'
+      );
+      expect(ctx).not.toBeNull();
+      expect(ctx).toMatch(/Ley N° 28044|R\.V\.M\. N° 094-2020-MINEDU|R\.M\. N° 281-2016-MINEDU/);
+    });
+
+    it('validates newly added official MINEDU norms (045-2022, 212-2020, 0547-2012) in verifyResponseGrounding', () => {
+      const output =
+        'En cumplimiento de la R.V.M. N° 045-2022-MINEDU sobre DUA, la R.V.M. N° 212-2020-MINEDU de TOE y la R.M. N° 0547-2012-ED del MBDD.';
+      const check = verifyResponseGrounding(output, 'andres');
+      expect(check.isGrounded).toBe(true);
+      expect(check.groundingScore).toBe(1);
+    });
+  });
 });

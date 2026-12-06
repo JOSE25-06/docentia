@@ -15,6 +15,7 @@ import path from 'path';
 import { neon } from '@neondatabase/serverless';
 import { MINEDU_CURRICULUM, ENFOQUES_TRANSVERSALES_CNEB } from '../prompts/mineduCurriculum';
 import { PREBUILT_CURRICULUM_CLASSES } from '../data/curriculumSeed';
+import { PERU_EDUCATION_NORMATIVE_CORPUS } from '../knowledge/normativa_peru';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -602,6 +603,20 @@ function buildLocalCorpus(): LocalCorpusEntry[] {
     });
   }
 
+  // 3.5. Indexar Corpus Legal y Normativo de la Educación Peruana (MINEDU / Leyes)
+  for (const norm of PERU_EDUCATION_NORMATIVE_CORPUS) {
+    const searchable = `${norm.sourceCode} ${norm.section} ${norm.articles} ${norm.keywords.join(' ')} ${norm.content}`;
+    entries.push({
+      id: norm.id,
+      specialistId: 'all',
+      sourceCode: norm.sourceCode,
+      section: norm.section,
+      articles: norm.articles,
+      content: norm.content,
+      normalizedTokens: tokenizeForLocalRag(searchable),
+    });
+  }
+
   // 4. Indexar archivos JSON de taxonomía y bancos Docling locales si existen
   const knowledgeDir = path.resolve(__dirname, '../knowledge');
   const taxonomyDir = path.join(knowledgeDir, 'taxonomy');
@@ -738,7 +753,18 @@ export async function getHybridRagContext(
 
   const dbBlock = await getRagContext(agentId, cleanQuery).catch(() => null);
   const localQuery = gradeContext ? `${cleanQuery} ${gradeContext}` : cleanQuery;
-  const localChunks = searchLocalKnowledgeChunks(agentId, localQuery, 4);
+  const localChunks = searchLocalKnowledgeChunks(agentId, localQuery, 5);
+
+  // Asegurar al menos una referencia normativa peruana (Ley 28044 / CNEB / RVM 094-2020)
+  // cuando los chunks recuperados sean únicamente de contenido temático.
+  const hasNormativeChunk = localChunks.some((c) => c.id.startsWith('norm-'));
+  if (!hasNormativeChunk) {
+    const normMatch = searchLocalKnowledgeChunks('all', `${localQuery} evaluacion cneb ley educacion`, 2)
+      .find((c) => c.id.startsWith('norm-'));
+    if (normMatch) {
+      localChunks.push(normMatch);
+    }
+  }
 
   if (!dbBlock && localChunks.length === 0) {
     return null;
@@ -777,18 +803,36 @@ export interface GroundingVerificationResult {
 }
 
 const VERIFIED_MINEDU_NORMS = new Set([
+  // CNEB y Currículo
   '281-2016',
+  '159-2017',
   '649-2016',
+  // Evaluación Formativa y Planificación
   '094-2020',
-  '048-2024',
-  '587-2023',
-  '556-2024',
-  '474-2022',
-  '222-2021',
-  '193-2020',
   '093-2020',
+  '193-2020',
+  '222-2021',
+  '474-2022',
+  '587-2023',
+  '048-2024',
+  '556-2024',
+  // Tutoría, Inclusión, DUA, Convivencia, EIB y MBDD
+  '0547-2012',
+  '004-2013',
+  '004-2018',
+  '519-2018',
+  '212-2020',
+  '007-2021',
+  '062-2021',
+  '045-2022',
+  // Leyes Generales y Reglamentos
   '28044',
   '011-2012',
+  '29944',
+  '29973',
+  '30403',
+  '27815',
+  '29733',
 ]);
 
 /**

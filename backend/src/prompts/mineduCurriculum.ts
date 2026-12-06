@@ -426,4 +426,187 @@ export const MINEDU_CURRICULUM: Record<string, AreaCurricularInfo> = {
       },
     ],
   },
+
+  ingles: {
+    id: 'ingles',
+    nombre: 'Inglés como Lengua Extranjera',
+    nivel: 'ambos',
+    enfoque: 'Enfoque Comunicativo con Prácticas Sociales del Lenguaje',
+    procesosDidacticos: [
+      '1. Warm-up / Lead-in (activación de saberes previos y vocabulario en contexto)',
+      '2. Presentation / Listening & Reading Input (exposición significativa en inglés)',
+      '3. Controlled & Guided Practice (andamiaje comunicativo en pares)',
+      '4. Communicative Production (Speaking / Writing auténtico en situación real)',
+      '5. Feedback & Wrap-up (retroalimentación formativa y metacognición)',
+    ],
+    competencias: [
+      {
+        nombre: 'Se comunica oralmente en inglés como lengua extranjera',
+        capacidades: [
+          'Obtiene información de textos orales',
+          'Infiere e interpreta información de textos orales',
+          'Adecúa, organiza y desarrolla las ideas de forma coherente y cohesionada',
+          'Utiliza recursos no verbales y paraverbales de forma estratégica',
+          'Interactúa estratégicamente con distintos interlocutores',
+          'Reflexiona y evalúa la forma, el contenido y el contexto del texto oral',
+        ],
+      },
+      {
+        nombre: 'Lee diversos tipos de textos escritos en inglés como lengua extranjera',
+        capacidades: [
+          'Obtiene información del texto escrito',
+          'Infiere e interpreta información del texto escrito',
+          'Reflexiona y evalúa la forma, el contenido y contexto del texto escrito',
+        ],
+      },
+      {
+        nombre: 'Escribe diversos tipos de textos en inglés como lengua extranjera',
+        capacidades: [
+          'Adecúa el texto a la situación comunicativa',
+          'Organiza y desarrolla las ideas de forma coherente y cohesionada',
+          'Utiliza convenciones del lenguaje escrito de forma pertinente',
+          'Reflexiona y evalúa la forma, el contenido y contexto del texto escrito',
+        ],
+      },
+    ],
+  },
+
+  educacion_fisica: {
+    id: 'educacion_fisica',
+    nombre: 'Educación Física',
+    nivel: 'ambos',
+    enfoque: 'Enfoque de la Corporeidad',
+    procesosDidacticos: [
+      '1. Activación corporal / Calentamiento (movilidad articular, juego motor y prevención de lesiones)',
+      '2. Desarrollo de la acción motriz y juegos sociomotores (exploración, cooperación y reglas)',
+      '3. Vuelta a la calma, higiene y reflexión sobre el cuidado de la salud',
+    ],
+    competencias: [
+      {
+        nombre: 'Se desenvuelve de manera autónoma a través de su motricidad',
+        capacidades: ['Comprende su cuerpo', 'Se expresa corporalmente'],
+      },
+      {
+        nombre: 'Asume una vida saludable',
+        capacidades: [
+          'Comprende las relaciones entre la actividad física, alimentación, postura e higiene personal y del ambiente, y la salud',
+          'Incorpora prácticas que mejoran su calidad de vida',
+        ],
+      },
+      {
+        nombre: 'Interactúa a través de sus habilidades sociomotrices',
+        capacidades: [
+          'Se relaciona utilizando sus habilidades sociomotrices',
+          'Crea y aplica estrategias y tácticas de juego',
+        ],
+      },
+    ],
+  },
+
+  educacion_religiosa: {
+    id: 'educacion_religiosa',
+    nombre: 'Educación Religiosa',
+    nivel: 'ambos',
+    enfoque: 'Humanista Cristiano, Cristocéntrico y Comunitario',
+    procesosDidacticos: [
+      '1. Ver (situación de vida real, testimonio o problemática humana)',
+      '2. Juzgar (iluminación bíblica, valores del Evangelio y discernimiento ético)',
+      '3. Actuar (compromiso personal y solidario en familia y comunidad)',
+      '4. Celebrar / Evaluar (oración o reflexión comunitaria y metacognición)',
+    ],
+    competencias: [
+      {
+        nombre: 'Construye su identidad como persona humana, amada por Dios, digna, libre y trascendente, comprendiendo la doctrina de su propia religión, abierto al diálogo con las que le son cercanas',
+        capacidades: [
+          'Conoce a Dios y asume su identidad religiosa y espiritual como persona digna, libre y trascendente',
+          'Cultiva y valora las manifestaciones religiosas de su entorno argumentando su fe de manera comprensible y respetuosa',
+        ],
+      },
+      {
+        nombre: 'Asume la experiencia del encuentro personal y comunitario con Dios en su proyecto de vida en coherencia con su creencia religiosa',
+        capacidades: [
+          'Transforma su entorno desde el encuentro personal y comunitario con Dios y desde la fe que profesa',
+          'Actúa coherentemente en razón de su fe según los principios de su conciencia moral en situaciones concretas de la vida',
+        ],
+      },
+    ],
+  },
+
+  educacion_inicial: {
+    id: 'educacion_inicial',
+    nombre: 'Educación Inicial (Ciclos I y II — 3, 4 y 5 años)',
+    nivel: 'primaria',
+    enfoque: 'Juego Libre, Exploración Activa, Respeto al Niño como Sujeto de Derechos y Desarrollo Integral',
+    procesosDidacticos: [
+      '1. Asamblea / Inicio (acuerdos, canción motivadora y rescate de saberes previos)',
+      '2. Juego, exploración y vivenciación corporal con material concreto',
+      '3. Representación gráfica o plástica (dibujo, modelado, juego simbólico)',
+      '4. Socialización y metacognición amigable (¿Qué hicimos hoy? ¿Cómo nos sentimos?)',
+    ],
+    competencias: [
+      {
+        nombre: 'Construye su identidad',
+        capacidades: ['Se valora a sí mismo', 'Autorregula sus emociones'],
+      },
+      {
+        nombre: 'Se desenvuelve de manera autónoma a través de su motricidad',
+        capacidades: ['Comprende su cuerpo', 'Se expresa corporalmente'],
+      },
+      {
+        nombre: 'Se comunica oralmente en su lengua materna',
+        capacidades: [
+          'Obtiene información del texto oral',
+          'Infiere e interpreta información del texto oral',
+          'Interactúa estratégicamente con distintos interlocutores',
+        ],
+      },
+      {
+        nombre: 'Resuelve problemas de cantidad',
+        capacidades: [
+          'Traduce cantidades a expresiones numéricas',
+          'Comunica su comprensión sobre los números y las operaciones',
+          'Usa estrategias y procedimientos de estimación y cálculo',
+        ],
+      },
+      {
+        nombre: 'Indaga mediante métodos científicos para construir sus conocimientos',
+        capacidades: [
+          'Problematiza situaciones para hacer indagación',
+          'Diseña estrategias para hacer indagación',
+          'Genera y registra datos o información',
+        ],
+      },
+    ],
+  },
+
+  competencias_transversales: {
+    id: 'competencias_transversales',
+    nombre: 'Competencias Transversales CNEB (TIC y Autonomía)',
+    nivel: 'ambos',
+    enfoque: 'Ciudadanía Digital y Aprendizaje Autónomo',
+    procesosDidacticos: [
+      '1. Planificación autónoma de metas de aprendizaje',
+      '2. Uso ético, seguro y productivo de entornos virtuales (TIC)',
+      '3. Monitoreo, ajuste y metacognición del propio desempeño',
+    ],
+    competencias: [
+      {
+        nombre: 'Se desenvuelve en entornos virtuales generados por las TIC',
+        capacidades: [
+          'Personaliza entornos virtuales',
+          'Gestiona información del entorno virtual',
+          'Interactúa en entornos virtuales',
+          'Crea objetos virtuales en diversos formatos',
+        ],
+      },
+      {
+        nombre: 'Gestiona su aprendizaje de manera autónoma',
+        capacidades: [
+          'Define metas de aprendizaje',
+          'Organiza acciones estratégicas para alcanzar sus metas de aprendizaje',
+          'Monitorea y ajusta su desempeño durante el proceso de aprendizaje',
+        ],
+      },
+    ],
+  },
 };

@@ -1,5 +1,6 @@
-import React, { useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { motion } from 'framer-motion'
 import { Check, Calendar } from 'lucide-react'
 import { useClassroom, type SchoolPeriod } from '@/context/ClassroomContext'
 
@@ -40,43 +41,88 @@ export default function PeriodSelectorDropdown({
   align = 'left',
 }: PeriodSelectorDropdownProps) {
   const { activePeriod, setActivePeriod, periodRegime, setPeriodRegime } = useClassroom()
+  const anchorRef = useRef<HTMLSpanElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [coords, setCoords] = useState<{ top: number; left: number }>({ top: 180, left: 16 })
+
+  useLayoutEffect(() => {
+    if (!isOpen) return
+    const updatePosition = () => {
+      const parentEl = anchorRef.current?.parentElement
+      if (!parentEl) return
+      const rect = parentEl.getBoundingClientRect()
+      const menuWidth = 288
+      const maxLeft = Math.max(12, window.innerWidth - menuWidth - 12)
+      const desiredLeft = align === 'right' ? rect.right - menuWidth : rect.left
+      const clampedLeft = Math.min(Math.max(12, desiredLeft), maxLeft)
+      const desiredTop = Math.min(rect.bottom + 6, Math.max(12, window.innerHeight - 360))
+      setCoords({ top: desiredTop, left: clampedLeft })
+    }
+    updatePosition()
+    window.addEventListener('resize', updatePosition)
+    window.addEventListener('scroll', updatePosition, true)
+    return () => {
+      window.removeEventListener('resize', updatePosition)
+      window.removeEventListener('scroll', updatePosition, true)
+    }
+  }, [isOpen, align])
 
   useEffect(() => {
     if (!isOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node
+      const triggerParent = anchorRef.current?.parentElement
+      if (
+        menuRef.current &&
+        !menuRef.current.contains(target) &&
+        (!triggerParent || !triggerParent.contains(target))
+      ) {
+        onClose()
+      }
+    }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onPointerDown, true)
+    }
   }, [isOpen, onClose])
 
-  if (!isOpen) return null
+  if (!isOpen) return <span ref={anchorRef} className="hidden" aria-hidden="true" />
 
   const bimestresList = PERIODS.filter((p) => p.group === 'bimestral')
   const trimestresList = PERIODS.filter((p) => p.group === 'trimestral')
   const generalList = PERIODS.filter((p) => p.group === 'general')
 
-  return (
+  const portalContent = (
     <>
-      {/* Backdrop global para cerrar al hacer clic afuera */}
+      {/* Backdrop global en document.body para cerrar al hacer clic o tap en cualquier parte */}
       <div
-        className="fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-[2px]"
+        className="fixed inset-0 z-[90] bg-slate-950/35 backdrop-blur-[2px]"
+        onPointerDown={(e) => {
+          e.stopPropagation()
+          onClose()
+        }}
         onClick={(e) => {
           e.stopPropagation()
           onClose()
         }}
       />
 
-      {/* Menú desplegable */}
+      {/* Menú desplegable posicionado respecto al disparador sin quedar atrapado en el sidebar */}
       <motion.div
+        ref={menuRef}
         initial={{ opacity: 0, y: -6, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -6, scale: 0.98 }}
         transition={{ duration: 0.12 }}
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
-        className={`absolute top-full mt-1.5 w-72 bg-white rounded-2xl shadow-2xl border border-slate-200 py-2.5 z-50 overflow-hidden text-[#0F172A] ${
-          align === 'right' ? 'right-0' : 'left-0'
-        }`}
+        style={{ top: coords.top, left: coords.left }}
+        className="fixed w-72 max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-2xl border border-slate-200 py-2.5 z-[95] overflow-hidden text-[#0F172A]"
       >
         <div className="px-3.5 py-1.5 flex items-center justify-between border-b border-slate-100 mb-2">
           <span className="text-[10px] font-extrabold text-[#1D4ED8] uppercase tracking-wider">
@@ -198,6 +244,13 @@ export default function PeriodSelectorDropdown({
           })}
         </div>
       </motion.div>
+    </>
+  )
+
+  return (
+    <>
+      <span ref={anchorRef} className="hidden" aria-hidden="true" />
+      {typeof document !== 'undefined' ? createPortal(portalContent, document.body) : portalContent}
     </>
   )
 }

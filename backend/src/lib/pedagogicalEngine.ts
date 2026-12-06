@@ -58,8 +58,16 @@ export function getPedagogicalGrounding(agentId: string, query: string, gradeCon
   const q = query.toLowerCase();
   const normKey = (agentId || '').toLowerCase().trim();
   let areaKey = AGENT_TO_AREA[normKey] || 'matematica';
-  if (/\barte\s+y\s+cultura\b/i.test(q) && MINEDU_CURRICULUM.arte_cultura) {
+  if (/\barte\s+y\s+cultura\b|\barte\b/i.test(q) && MINEDU_CURRICULUM.arte_cultura) {
     areaKey = 'arte_cultura';
+  } else if (/\bingl[eé]s\b|\benglish\b/i.test(q) && MINEDU_CURRICULUM.ingles) {
+    areaKey = 'ingles';
+  } else if (/\beducaci[oó]n\s+f[ií]sica\b|\bmotricidad\b|\bed\.?\s*f[ií]sica\b/i.test(q) && MINEDU_CURRICULUM.educacion_fisica) {
+    areaKey = 'educacion_fisica';
+  } else if (/\beducaci[oó]n\s+religiosa\b|\breligi[oó]n\b/i.test(q) && MINEDU_CURRICULUM.educacion_religiosa) {
+    areaKey = 'educacion_religiosa';
+  } else if (/\beducaci[oó]n\s+inicial\b|\b[345]\s*a[ñn]os\b|\bciclo\s*(?:i|ii)\b/i.test(q) && MINEDU_CURRICULUM.educacion_inicial) {
+    areaKey = 'educacion_inicial';
   }
   const areaInfo: AreaCurricularInfo | undefined = MINEDU_CURRICULUM[areaKey];
 
@@ -88,6 +96,9 @@ export function getPedagogicalGrounding(agentId: string, query: string, gradeCon
 
   if (areaInfo) {
     lines.push(`ÁREA CURRICULAR: ${areaInfo.nombre.toUpperCase()}`);
+    if (areaInfo.enfoque) {
+      lines.push(`ENFOQUE DEL ÁREA: ${areaInfo.enfoque}`);
+    }
     lines.push('PROCESOS DIDÁCTICOS DEL ÁREA:');
     areaInfo.procesosDidacticos.forEach((p) => lines.push(`  • ${p}`));
     lines.push('');

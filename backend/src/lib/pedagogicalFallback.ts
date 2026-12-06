@@ -363,7 +363,8 @@ export function generatePedagogicalFallbackResponse(options: FallbackGenerationO
     fullText.includes('sexto');
   const levelLabel = isPrimaria ? 'Primaria' : 'Secundaria';
 
-  let gradoNum = String(classroom?.grade || '').trim();
+  const rawGrade = String(classroom?.grade || '').trim();
+  let gradoNum = rawGrade === '-' ? '' : rawGrade;
   if (!gradoNum) {
     if (fullText.includes('1°') || fullText.includes('primero') || fullText.includes('1er')) gradoNum = '1°';
     else if (fullText.includes('2°') || fullText.includes('segundo') || fullText.includes('2do')) gradoNum = '2°';
@@ -373,7 +374,8 @@ export function generatePedagogicalFallbackResponse(options: FallbackGenerationO
     else if (isPrimaria && (fullText.includes('6°') || fullText.includes('sexto') || fullText.includes('6to'))) gradoNum = '6°';
     else gradoNum = isPrimaria ? '4°' : '2°';
   }
-  const sectionSuffix = classroom?.section ? ` "${classroom.section}"` : '';
+  const rawSection = String(classroom?.section || '').trim();
+  const sectionSuffix = rawSection && rawSection !== '-' ? ` "${rawSection}"` : '';
   const grado = `${gradoNum}${sectionSuffix} de ${levelLabel}`;
 
   // 2. Detección de Contexto Educativo (3 Ámbitos)
@@ -447,7 +449,7 @@ export function generatePedagogicalFallbackResponse(options: FallbackGenerationO
   const colegio = classroom?.schoolName || letterhead?.firmName || letterhead?.schoolName || letterhead?.colegio || 'Institución Educativa';
   const docente = teacherName || letterhead?.attorneyName || letterhead?.docente || 'Prof. Docente Especialista';
   const todayFormatted = new Date().toLocaleDateString('es-PE', { day: '2-digit', month: 'long', year: 'numeric' });
-  const periodo = classroom?.period ? ` | Periodo: ${classroom.period}` : '';
+  const periodo = classroom?.period ? ` · Periodo: ${classroom.period}` : '';
 
   const tagCompetence = extractInlineTag(query, 'CNEB_COMPETENCIA');
   const tagCapacities = extractInlineTag(query, 'CNEB_CAPACIDADES');

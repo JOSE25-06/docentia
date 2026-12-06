@@ -3830,7 +3830,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                   </div>
 
                   {/* 4 PASTILLAS SUTILES HORIZONTALES ESTILO CHATGPT */}
-                  <div className="flex items-center justify-center gap-2.5 mt-5 flex-wrap">
+                  <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-center sm:flex-nowrap gap-2 mt-5 w-full max-w-[680px] mx-auto">
                     {[
                       { label: 'Sesión CNEB', icon: BookOpen, prompt: 'Sesión de aprendizaje oficial CNEB completa con inicio (motivación y conflicto cognitivo), desarrollo con procesos didácticos y cierre metacognitivo.' },
                       { label: 'Ficha de Actividad', icon: FileText, prompt: 'Ficha de actividad para estudiantes con lectura breve, actividades prácticas guiadas y autoevaluación formativa.' },
@@ -3846,9 +3846,9 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                             setInput(pill.prompt)
                             setTimeout(() => textareaRef.current?.focus(), 80)
                           }}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white hover:bg-[#F8FAFC] border border-slate-200/90 hover:border-blue-400 text-xs font-semibold text-slate-700 hover:text-[#071739] shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-full bg-white hover:bg-[#F8FAFC] border border-slate-200/90 hover:border-blue-400 text-[11px] sm:text-xs font-semibold text-slate-700 hover:text-[#071739] shadow-2xs hover:shadow-xs transition-all cursor-pointer active:scale-95 whitespace-nowrap"
                         >
-                          <PillIcon size={14} className="text-[#1D4ED8]" />
+                          <PillIcon size={13} className="text-[#1D4ED8] flex-shrink-0" />
                           <span>{pill.label}</span>
                         </button>
                       )

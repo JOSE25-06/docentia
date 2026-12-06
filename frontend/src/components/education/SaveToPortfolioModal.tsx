@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   X,
@@ -10,7 +11,7 @@ import {
   Layers,
   Plus,
 } from 'lucide-react'
-import { useClassroom, BIMESTERS, CNEB_AREAS_LIST, sortClassrooms } from '@/context/ClassroomContext'
+import { useClassroom, BIMESTERS, TRIMESTERS, CNEB_AREAS_LIST, sortClassrooms } from '@/context/ClassroomContext'
 import CustomSelect from '@/components/ui/CustomSelect'
 import type { BimesterId } from '@/types'
 
@@ -23,6 +24,7 @@ interface SaveToPortfolioModalProps {
   agentId?: string
   agentName?: string
   defaultArea?: string
+  conversationId?: string
 }
 
 export default function SaveToPortfolioModal({
@@ -34,17 +36,27 @@ export default function SaveToPortfolioModal({
   agentId = 'carmen',
   agentName = 'Especialista CNEB',
   defaultArea = 'Comunicación',
+  conversationId,
 }: SaveToPortfolioModalProps) {
   const {
     classrooms,
     activeClassroom,
+    activePeriod,
+    periodRegime,
     getUnitsForClassroom,
     addUnit,
     addSession,
   } = useClassroom()
 
+  const activePeriodsList = useMemo(
+    () => (periodRegime === 'trimestral' ? TRIMESTERS : BIMESTERS),
+    [periodRegime]
+  )
+
   const [selectedClassroomId, setSelectedClassroomId] = useState(activeClassroom.id)
-  const [selectedBimester, setSelectedBimester] = useState<BimesterId>('B1')
+  const [selectedBimester, setSelectedBimester] = useState<BimesterId>(() =>
+    periodRegime === 'trimestral' ? 'T1' : 'B1'
+  )
   const [selectedUnitId, setSelectedUnitId] = useState('')
   const [title, setTitle] = useState(defaultTitle)
   const [area, setArea] = useState(defaultArea)
@@ -72,6 +84,12 @@ export default function SaveToPortfolioModal({
     if (isOpen) {
       clearAutoClose()
       setSelectedClassroomId(activeClassroom.id)
+      const fallbackPeriod: BimesterId = periodRegime === 'trimestral' ? 'T1' : 'B1'
+      setSelectedBimester(
+        activePeriod !== 'LIBRE' && activePeriod !== 'TRIMESTRAL'
+          ? (activePeriod as BimesterId)
+          : fallbackPeriod
+      )
       const resolvedTitle = defaultTitle || 'Sesión de Aprendizaje CNEB (Currículo Nacional de la Educación Básica)'
       setTitle(resolvedTitle)
       setArea(defaultArea || 'Comunicación')
@@ -93,7 +111,7 @@ export default function SaveToPortfolioModal({
       clearAutoClose()
     }
     return () => clearAutoClose()
-  }, [isOpen, activeClassroom.id, defaultTitle, defaultArea, content])
+  }, [isOpen, activeClassroom.id, activePeriod, periodRegime, defaultTitle, defaultArea, content])
 
   const currentUnits = getUnitsForClassroom(selectedClassroomId, selectedBimester)
 
@@ -120,7 +138,7 @@ export default function SaveToPortfolioModal({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isOpen, onClose])
 
-  if (!isOpen) return null
+  if (!isOpen || typeof document === 'undefined') return null
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault()
@@ -163,6 +181,7 @@ export default function SaveToPortfolioModal({
       type,
       date: new Date().toISOString().split('T')[0],
       content,
+      ...(conversationId ? { conversationId } : {}),
     })
 
     setIsSuccess(true)
@@ -182,9 +201,13 @@ export default function SaveToPortfolioModal({
 
   const selectedClassroomObj = classrooms.find((c) => c.id === selectedClassroomId) || activeClassroom
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-md">
+  return createPortal(
+    <div
+      onClick={handleCloseModal}
+      className="fixed inset-0 z-[90] flex items-center justify-center p-3 bg-slate-950/60 backdrop-blur-md"
+    >
       <motion.div
+        onClick={(e) => e.stopPropagation()}
         initial={{ opacity: 0, scale: 0.95, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 10 }}
@@ -245,7 +268,7 @@ export default function SaveToPortfolioModal({
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-[#1D4ED8] hover:bg-[#1E40AF] text-white shadow-xs cursor-pointer transition-all"
                   >
                     <FolderOpen size={14} />
-                    <span>Ir a Carpeta Docente</span>
+                    <span>Ir a Mis Salones</span>
                   </button>
                 </div>
               )}
@@ -261,16 +284,19 @@ export default function SaveToPortfolioModal({
                 <CustomSelect
                   value={selectedClassroomId}
                   onChange={setSelectedClassroomId}
-                  options={sortedClassrooms.map((cls) => ({
-                    value: cls.id,
-                    label: `${cls.name} (${cls.level} · Sec. "${cls.section}")`,
-                  }))}
+                  options={[
+                    ...sortedClassrooms.map((cls) => ({
+                      value: cls.id,
+                      label: `${cls.name} (${cls.level} · Sec. "${cls.section}")`,
+                    })),
+                    { value: '', label: 'Salón General (Sin Asignar)' },
+                  ]}
                 />
               </div>
 
-              {/* Bimester selector */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                {BIMESTERS.map((bim) => (
+              {/* Period selector (Bimestres o Trimestres según régimen activo) */}
+              <div className={`grid gap-1.5 ${activePeriodsList.length === 3 ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-5'}`}>
+                {activePeriodsList.map((bim) => (
                   <button
                     type="button"
                     key={bim.id}
@@ -391,7 +417,8 @@ export default function SaveToPortfolioModal({
           )}
         </form>
       </motion.div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

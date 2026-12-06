@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -133,7 +134,7 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isOpen, onClose])
 
-  if (!isOpen) return null
+  if (!isOpen || typeof document === 'undefined') return null
 
   const handleSave = async () => {
     setLoading(true)
@@ -221,9 +222,9 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
   const available = usageData.creditsRemaining ?? Math.max(0, limit - used)
   const percentUsed = isUnlimited ? 100 : Math.min(100, Math.round((used / limit) * 100))
 
-  return (
+  return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-md">
+      <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-md">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -483,6 +484,7 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
           </div>
         </motion.div>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 }

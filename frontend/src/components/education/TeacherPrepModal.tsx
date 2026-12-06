@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X,
@@ -98,7 +99,7 @@ export default function TeacherPrepModal({
     return { answeredCount, correctCount, total: filteredQuestions.length };
   }, [filteredQuestions, answers]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const selectedOption = currentQuestion ? answers[currentQuestion.id] : undefined;
   const hasAnsweredCurrent = selectedOption !== undefined;
@@ -114,9 +115,9 @@ export default function TeacherPrepModal({
     setQuestionIndex(0);
   };
 
-  return (
+  return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
+      <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -375,6 +376,7 @@ export default function TeacherPrepModal({
           </div>
         </motion.div>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

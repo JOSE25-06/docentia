@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   X,
@@ -60,7 +61,10 @@ export default function ClassroomSelectorModal() {
   }, [classrooms, activeClassroomId])
 
   useEffect(() => {
-    if (!isSelectorOpen) return
+    if (!isSelectorOpen) {
+      setIsCreating(false)
+      return
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (classroomToDelete) setClassroomToDelete(null)
@@ -72,7 +76,7 @@ export default function ClassroomSelectorModal() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isSelectorOpen, classroomToDelete, isCreating, closeSelector])
 
-  if (!isSelectorOpen) return null
+  if (!isSelectorOpen || typeof document === 'undefined') return null
 
   const handleRefresh = () => {
     setIsRefreshing(true)
@@ -130,8 +134,9 @@ export default function ClassroomSelectorModal() {
         onCancel={() => setClassroomToDelete(null)}
       />
 
-      <AnimatePresence>
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-md">
+      {createPortal(
+        <AnimatePresence>
+          <div className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-md">
           {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
@@ -606,7 +611,9 @@ export default function ClassroomSelectorModal() {
             </div>
           </motion.div>
         </div>
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
+      )}
     </>
   )
 }

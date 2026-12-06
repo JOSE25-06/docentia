@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Folder, FolderCheck, X, FileText, CheckCircle2, AlertCircle, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -51,7 +52,7 @@ export default function LinkedFolderModal({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isOpen, onClose])
 
-  if (!isOpen) return null
+  if (!isOpen || typeof document === 'undefined') return null
 
   const handlePickDirectoryNative = async () => {
     try {
@@ -116,10 +117,14 @@ export default function LinkedFolderModal({
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
   }
 
-  return (
+  return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-md">
+      <div
+        onClick={onClose}
+        className="fixed inset-0 z-[90] flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-md"
+      >
         <motion.div
+          onClick={(e) => e.stopPropagation()}
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.95 }}
@@ -313,6 +318,7 @@ export default function LinkedFolderModal({
           </div>
         </motion.div>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 }

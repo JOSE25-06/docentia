@@ -4256,18 +4256,15 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
       />
 
       {/* Modal de confirmación para eliminar chat */}
-      <AnimatePresence>
-        {convToDelete && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#071739]/55 backdrop-blur-xs">
+      {typeof document !== 'undefined' &&
+        convToDelete &&
+        createPortal(
+          <div
+            onClick={() => setConvToDelete(null)}
+            className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#071739]/55 backdrop-blur-xs"
+          >
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setConvToDelete(null)}
-              className="absolute inset-0"
-            />
-
-            <motion.div
+              onClick={(e) => e.stopPropagation()}
               initial={{ opacity: 0, scale: 0.95, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 8 }}
@@ -4311,9 +4308,9 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                 </button>
               </div>
             </motion.div>
-          </div>
+          </div>,
+          document.body
         )}
-      </AnimatePresence>
 
       {typeof document !== 'undefined' &&
         activeMenuState &&
@@ -4403,6 +4400,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
           defaultTitle={messageToSave.title}
           defaultArea={activeSkill.name}
           agentId={activeSkill.legacyAgentId}
+          conversationId={conversationId}
         />
       )}
 

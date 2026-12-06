@@ -945,12 +945,40 @@ export default function ClassroomPortfolioView({
           variant="light"
           isOpen={Boolean(classroomToDelete)}
           title="¿Eliminar este Salón?"
-          description={`Estás a punto de eliminar el aula "${classroomToDelete?.name || ''}". Se borrarán también todas sus unidades didácticas y materiales registrados para este año.`}
+          description={`Estás a punto de eliminar el salón "${classroomToDelete?.name || ''}". Se borrarán sus carpetas, documentos y chats vinculados de Recientes.`}
           confirmLabel="Sí, Eliminar"
           cancelLabel="Cancelar"
           tone="danger"
           onConfirm={confirmDeleteClassroom}
           onCancel={() => setClassroomToDelete(null)}
+        />
+
+        <ConfirmModal
+          variant="light"
+          isOpen={Boolean(confirmTarget)}
+          title={
+            confirmTarget?.kind === 'folder'
+              ? '¿Vaciar todas las carpetas de este salón?'
+              : confirmTarget?.kind === 'unit'
+              ? '¿Eliminar esta carpeta completa?'
+              : confirmTarget?.kind === 'conversation'
+              ? '¿Eliminar este mensaje?'
+              : '¿Eliminar este documento?'
+          }
+          description={
+            confirmTarget?.kind === 'folder'
+              ? `Se eliminarán todas las carpetas (unidades), sus documentos y los chats asociados en Recientes para "${confirmTarget.title}". El salón seguirá intacto.`
+              : confirmTarget?.kind === 'unit'
+              ? `Se eliminará la carpeta "${confirmTarget.title}", todos sus mensajes/documentos y sus chats asociados en Recientes. El salón permanecerá intacto.`
+              : confirmTarget?.kind === 'conversation'
+              ? `Se eliminará el mensaje "${confirmTarget.title}" de este salón y de Recientes.`
+              : `Se eliminará "${confirmTarget?.title || ''}" de esta carpeta.`
+          }
+          confirmLabel="Sí, eliminar"
+          cancelLabel="Cancelar"
+          tone="danger"
+          onConfirm={handleConfirmTargetDelete}
+          onCancel={() => setConfirmTarget(null)}
         />
       </div>
     )

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   PhoneOff,
@@ -425,15 +426,15 @@ export default function LiveVoiceCallModal({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isOpen, onClose])
 
-  if (!isOpen) return null
+  if (!isOpen || typeof document === 'undefined') return null
 
-  return (
+  return createPortal(
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#071739]/60 backdrop-blur-sm"
+        className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-[#071739]/60 backdrop-blur-sm"
       >
         <div className="relative w-full max-w-lg rounded-3xl overflow-hidden flex flex-col items-center justify-between p-6 sm:p-8 min-h-[560px] bg-white border border-slate-200 shadow-[0_24px_72px_rgba(7,23,57,0.22)]">
           {/* Header Bar */}
@@ -650,6 +651,7 @@ export default function LiveVoiceCallModal({
           </div>
         </div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 }

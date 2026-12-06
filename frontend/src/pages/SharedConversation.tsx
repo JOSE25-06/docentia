@@ -137,8 +137,8 @@ export default function SharedConversation() {
         <div className="flex items-center gap-3">
           {agent && (
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full overflow-hidden border border-slate-200">
-                <img src={agent.image} alt={agent.name} className="w-full h-full object-cover object-top" />
+              <div className="w-7 h-7 rounded-full overflow-hidden border border-blue-200 bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
+                <FileText size={13} />
               </div>
               <div className="hidden sm:block text-left">
                 <p className="text-xs font-bold text-[#071739] leading-tight">{agent.name}</p>
@@ -187,8 +187,8 @@ export default function SharedConversation() {
               return (
                 <div key={i} className={`flex gap-2.5 sm:gap-3 ${isUser ? 'justify-end' : 'justify-start'}`}>
                   {!isUser && agent && (
-                    <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 mt-1 border border-slate-200 bg-white">
-                      <img src={agent.image} alt={agent.name} className="w-full h-full object-cover object-top" />
+                    <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 mt-1 border border-blue-200 bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center font-bold text-xs">
+                      {agent.name[0]}
                     </div>
                   )}
                   <div className={`flex flex-col ${isUser ? 'items-end' : 'items-start'} ${isUser ? 'max-w-[85%]' : 'w-full max-w-3xl'}`}>

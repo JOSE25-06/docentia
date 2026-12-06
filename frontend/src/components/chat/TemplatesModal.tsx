@@ -317,18 +317,8 @@ export default function TemplatesModal({
         {/* Header */}
         <div className="px-6 py-4 sm:py-5 border-b border-slate-200 bg-[#F8FAFC] flex items-center justify-between flex-shrink-0">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl overflow-hidden flex-shrink-0 border border-slate-200 shadow-2xs bg-white">
-              {activeAgent.image ? (
-                <img
-                  src={activeAgent.image}
-                  alt={activeAgent.name}
-                  className="w-full h-full object-cover object-top"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-[#EFF6FF] text-[#1D4ED8]">
-                  <BookOpen size={22} />
-                </div>
-              )}
+            <div className="w-11 h-11 rounded-2xl overflow-hidden flex-shrink-0 border border-blue-200 shadow-2xs bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
+              <BookOpen size={21} />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -474,7 +464,7 @@ export default function TemplatesModal({
                     className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] shadow-2xs transition-all cursor-pointer flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
                   >
                     <Upload size={14} />
-                    <span>{isExtracting ? 'Procesando...' : '+ Subir mi Plantilla'}</span>
+                    <span>{isExtracting ? 'Procesando...' : 'Subir mi Plantilla'}</span>
                   </button>
                 </div>
               </div>

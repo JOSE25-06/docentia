@@ -146,7 +146,7 @@ export default function CustomSelect({
             animate={{ opacity: 1, y: 2, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.98 }}
             transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
-            className={`absolute left-0 right-0 top-full mt-1.5 z-50 bg-white/98 backdrop-blur-md rounded-2xl border border-slate-200 shadow-[0_12px_36px_rgba(7,23,57,0.12)] p-1.5 overflow-hidden text-[#0F172A] ${dropdownClassName}`}
+            className={`absolute left-0 top-full mt-1.5 z-50 min-w-full w-max max-w-[min(92vw,520px)] bg-white/98 backdrop-blur-md rounded-2xl border border-slate-200 shadow-[0_12px_36px_rgba(7,23,57,0.12)] p-1.5 overflow-hidden text-[#0F172A] ${dropdownClassName}`}
           >
             {/* Buscador interno opcional */}
             {searchable && (
@@ -183,18 +183,19 @@ export default function CustomSelect({
                         setIsOpen(false)
                         setSearchTerm('')
                       }}
+                      title={opt.label}
                       className={`w-full px-3 py-2 text-xs rounded-xl font-medium text-left flex items-center justify-between gap-2 transition-all cursor-pointer select-none ${
                         isSelected
                           ? 'bg-[#EFF6FF] text-[#1D4ED8] font-bold shadow-2xs'
                           : 'hover:bg-[#F8FAFC] hover:text-[#1D4ED8] text-slate-700'
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
-                        {opt.icon && <span className="flex-shrink-0">{opt.icon}</span>}
-                        <div className="truncate">
-                          <div className="truncate leading-snug">{opt.label}</div>
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
+                        {opt.icon && <span className="flex-shrink-0 mt-0.5">{opt.icon}</span>}
+                        <div className="min-w-0 flex-1">
+                          <div className="whitespace-normal break-words leading-snug">{opt.label}</div>
                           {opt.subtitle && (
-                            <div className="text-[10px] text-slate-400 font-normal truncate mt-0.5">
+                            <div className="text-[10px] text-slate-400 font-normal whitespace-normal break-words mt-0.5">
                               {opt.subtitle}
                             </div>
                           )}

@@ -539,7 +539,7 @@ export default function ClassroomPortfolioView({
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-sm shadow-md transition-all cursor-pointer"
           >
             <Plus size={18} />
-            <span>+ Registrar mi Primer Salón</span>
+            <span>Registrar mi Primer Salón</span>
           </button>
         </div>
       </div>
@@ -613,7 +613,7 @@ export default function ClassroomPortfolioView({
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-sm shadow-md transition-all cursor-pointer"
             >
               <Plus size={18} />
-              <span>+ Registrar mi Primer Salón</span>
+              <span>Registrar mi Primer Salón</span>
             </button>
           </div>
         ) : (
@@ -1235,18 +1235,8 @@ export default function ClassroomPortfolioView({
                             className="p-3 sm:p-3.5 rounded-xl bg-white border border-slate-200 hover:border-[#2563EB] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs"
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
-                              <div className="w-8 h-8 rounded-full overflow-hidden border border-slate-200 flex-shrink-0 bg-white">
-                                {agent?.image ? (
-                                  <img
-                                    src={agent.image}
-                                    alt={agent.name}
-                                    className="w-full h-full object-cover object-top"
-                                  />
-                                ) : (
-                                  <div className="w-full h-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center font-bold text-xs">
-                                    {session.area[0]}
-                                  </div>
-                                )}
+                              <div className="w-8 h-8 rounded-full overflow-hidden border border-blue-200 flex-shrink-0 bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center font-bold text-xs">
+                                {agent?.name?.[0] || session.area[0]}
                               </div>
 
                               <div className="min-w-0 flex-1">

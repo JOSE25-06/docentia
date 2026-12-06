@@ -501,11 +501,9 @@ export default function LiveVoiceCallModal({
                     : '0 8px 20px rgba(7,23,57,0.10)',
               }}
             >
-              <img
-                src={agent.image}
-                alt={agent.name}
-                className="w-full h-full object-cover object-top"
-              />
+              <div className="w-full h-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center">
+                <Sparkles size={44} />
+              </div>
             </div>
 
             {/* Specialist Name & Status Pill */}

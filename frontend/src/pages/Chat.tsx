@@ -2413,7 +2413,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
               <span className="flex items-center gap-2 min-w-0">
                 <School size={14} className="text-sky-300 flex-shrink-0" />
                 <span className="text-xs font-bold text-white truncate group-hover:text-sky-200 transition-colors">
-                  {classrooms.length === 0 ? '+ Registrar mi Primer Salón' : `${activeClassroom.grade} "${activeClassroom.section}" · ${activeClassroom.level === 'primaria' ? 'Primaria' : 'Secundaria'}`}
+                  {classrooms.length === 0 ? 'Registrar mi Primer Salón' : `${activeClassroom.grade} "${activeClassroom.section}" · ${activeClassroom.level === 'primaria' ? 'Primaria' : 'Secundaria'}`}
                 </span>
               </span>
               <span className="text-[10px] font-semibold text-sky-300 group-hover:text-white flex-shrink-0">
@@ -2776,18 +2776,6 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                 </span>
               </button>
             </nav>
-
-            {/* Selector de Especialidad / Área Curricular en Topbar */}
-            <button
-              type="button"
-              onClick={() => setSkillSelectorOpen(true)}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-[#EFF6FF] border border-slate-200 hover:border-blue-300 text-xs font-bold text-[#071739] shadow-2xs transition-all cursor-pointer"
-              title={`Área curricular activa: ${activeSkill.name}. Clic para cambiar`}
-            >
-              <span className="w-2 h-2 rounded-full bg-[#1D4ED8]" />
-              <span className="truncate max-w-[180px] sm:max-w-[220px] font-semibold">{activeSkill.name}</span>
-              <ChevronDown size={11} className="text-slate-400" />
-            </button>
           </div>
 
           {/* Controles derecha */}
@@ -3579,7 +3567,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
 
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
                         {activeClassroomSessions.length > 0 && activeMode !== 'sesion' && activeMode !== 'unidad' ? (
-                          <div className="w-64">
+                          <div className="flex-1 min-w-[240px] max-w-full">
                             <CustomSelect
                               value={builderLinkedSessionId}
                               onChange={setBuilderLinkedSessionId}
@@ -3800,19 +3788,8 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                             title={`Área: ${activeSkill.name}. Clic para cambiar`}
                           >
                             <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]" />
-                            <span className="truncate max-w-[120px] sm:max-w-[150px]">{activeSkill.name}</span>
+                            <span className="truncate max-w-[140px] sm:max-w-[200px]">{activeSkill.name}</span>
                             <ChevronDown size={11} className="text-slate-400" />
-                          </button>
-
-                          {/* Pastilla de PDF / Foto */}
-                          <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700 transition-all cursor-pointer shadow-2xs"
-                            title="Subir archivo o foto de libro"
-                          >
-                            <Paperclip size={13} className="text-slate-500" />
-                            <span>PDF / Foto</span>
                           </button>
                         </div>
 
@@ -3917,7 +3894,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
             </div>
           )}
 
-          {showScrollBottom && workspaceView === 'assistant' && (
+          {showScrollBottom && workspaceView === 'assistant' && messages.length > 0 && (
             <button
               onClick={() => scrollToBottom('smooth')}
               className="fixed bottom-28 right-6 z-30 p-2.5 rounded-full bg-white text-[#1D4ED8] border border-slate-200 shadow-lg hover:bg-[#EFF6FF] hover:border-blue-300 transition-all cursor-pointer"
@@ -4021,25 +3998,75 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
 
                 <div className="flex items-center justify-between pt-2 mt-1 border-t border-slate-100">
                   <div className="flex items-center gap-1.5 sm:gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSkillSelectorOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#EFF6FF] hover:bg-blue-100 border border-blue-200/90 text-xs font-bold text-[#1D4ED8] transition-all cursor-pointer shadow-2xs active:scale-95 flex-shrink-0"
-                      title={`Área curricular: ${activeSkill.name}. Clic para cambiar`}
-                    >
-                      <Plus size={13} className="text-[#1D4ED8] stroke-[2.5]" />
-                      <span className="truncate max-w-[120px] sm:max-w-[170px] font-bold">{activeSkill.name}</span>
-                      <ChevronDown size={11} className="text-[#1D4ED8] flex-shrink-0 opacity-70" />
-                    </button>
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setToolsMenuOpen(!toolsMenuOpen)}
+                        className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-all cursor-pointer active:scale-95"
+                        title="Adjuntar archivo o abrir herramientas"
+                      >
+                        <Plus size={16} className={`transition-transform duration-150 ${toolsMenuOpen ? 'rotate-45' : ''}`} />
+                      </button>
+
+                      {toolsMenuOpen && (
+                        <div className="absolute left-0 bottom-full mb-2 w-60 rounded-2xl bg-white border border-slate-200 shadow-[0_12px_36px_rgba(7,23,57,0.14)] py-1.5 z-40 text-left">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              fileInputRef.current?.click()
+                              setToolsMenuOpen(false)
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <Paperclip size={14} className="text-[#1D4ED8]" />
+                            <span>Subir PDF, Word o Foto</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTemplatesOpen(true)
+                              setToolsMenuOpen(false)
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <BookOpen size={14} className="text-[#1D4ED8]" />
+                            <span>Plantillas (Mis Plantillas y CNEB)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFolderModalOpen(true)
+                              setToolsMenuOpen(false)
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <Folder size={14} className="text-[#1D4ED8]" />
+                            <span>Materiales de referencia</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleSelectTaskCard('siagie')
+                              setToolsMenuOpen(false)
+                            }}
+                            className="w-full px-3.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-[#EFF6FF] hover:text-[#1D4ED8] flex items-center gap-2.5 transition-colors cursor-pointer"
+                          >
+                            <Award size={14} className="text-[#1D4ED8]" />
+                            <span>Conclusiones SIAGIE RVM 094</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
 
                     <button
                       type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="p-1.5 sm:px-2.5 text-slate-600 hover:text-[#1D4ED8] hover:bg-[#EFF6FF] rounded-xl transition-colors cursor-pointer text-xs font-semibold flex items-center gap-1.5"
-                      title="Subir PDF, Word o imagen del libro (PDF, DOCX, TXT, JPG/PNG)"
+                      onClick={() => setSkillSelectorOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700 transition-all cursor-pointer shadow-2xs active:scale-95 flex-shrink-0"
+                      title={`Área curricular: ${activeSkill.name}. Clic para cambiar`}
                     >
-                      <Paperclip size={15} className="text-[#1D4ED8]" />
-                      <span className="hidden sm:inline">PDF / Foto</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8]" />
+                      <span className="truncate max-w-[140px] sm:max-w-[200px]">{activeSkill.name}</span>
+                      <ChevronDown size={11} className="text-slate-400 flex-shrink-0" />
                     </button>
 
                     <button
@@ -4713,8 +4740,8 @@ function ChatMessage({
       ) : (
         /* ================= MENSAJE DEL ASISTENTE / ESPECIALISTA ================= */
         <div className="flex gap-3.5 sm:gap-4 items-start w-full max-w-4xl">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl overflow-hidden border border-blue-200/60 flex-shrink-0 mt-0.5 shadow-xs bg-white ring-2 ring-blue-50/80">
-            <img src={messageAgent.image} alt={messageAgent.name} className="w-full h-full object-cover object-top" />
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl overflow-hidden border border-blue-200/80 flex-shrink-0 mt-0.5 shadow-xs bg-[#EFF6FF] ring-2 ring-blue-50/80 flex items-center justify-center">
+            <SkullSymbol size={24} light={true} />
           </div>
 
           <div className="flex-1 min-w-0 flex flex-col items-start">
@@ -5439,14 +5466,8 @@ function AgentTypingIndicator({ skill, agent }: { skill: PedagogicalSkill; agent
       transition={{ duration: 0.25 }}
       className="flex gap-3.5 sm:gap-4 items-start w-full max-w-4xl"
     >
-      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl overflow-hidden border border-blue-200/60 flex-shrink-0 mt-0.5 shadow-xs bg-white ring-2 ring-blue-50/80">
-        {agent?.image ? (
-          <img src={agent.image} alt={agent.name} className="w-full h-full object-cover object-top" />
-        ) : (
-          <div className="w-full h-full bg-[#EFF6FF] text-[#1D4ED8] flex items-center justify-center font-bold text-xs">
-            {skill.name[0]}
-          </div>
-        )}
+      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl overflow-hidden border border-blue-200/80 flex-shrink-0 mt-0.5 shadow-xs bg-[#EFF6FF] ring-2 ring-blue-50/80 flex items-center justify-center">
+        <SkullSymbol size={24} light={true} />
       </div>
       <div className="flex-1 min-w-0 flex flex-col items-start">
         <div className="flex items-center gap-2 mb-1.5 text-xs">

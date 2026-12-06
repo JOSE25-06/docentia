@@ -694,6 +694,26 @@ export default function Chat() {
   const [periodDropdownOpen, setPeriodDropdownOpen] = useState(false)
   const [skillSelectorOpen, setSkillSelectorOpen] = useState(false)
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false)
+  const toolsMenuRef = useRef<HTMLDivElement>(null)
+  const activeMenuPortalRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!toolsMenuOpen) return
+    const handleOutside = (e: PointerEvent) => {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target as Node)) {
+        setToolsMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setToolsMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', handleOutside, true)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside, true)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [toolsMenuOpen])
 
   // Modals
   const [liveCallOpen, setLiveCallOpen] = useState(false)
@@ -2250,19 +2270,24 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
     }
   }, [location.state, location.pathname, activeClassroom.id, activeSkill.id, navigate])
 
-  // Cerrar menú de 3 puntos al hacer clic fuera, presionar Escape o redimensionar
+  // Cerrar menú de 3 puntos al hacer clic/tap fuera, presionar Escape o redimensionar
   useEffect(() => {
     if (!activeMenuState) return
-    const handleClickOutside = () => setActiveMenuState(null)
+    const handlePointerOutside = (e: PointerEvent) => {
+      const target = e.target as Element | null
+      if (activeMenuPortalRef.current?.contains(target)) return
+      if (target?.closest?.('[data-conv-menu-trigger]')) return
+      setActiveMenuState(null)
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setActiveMenuState(null)
     }
     const handleResize = () => setActiveMenuState(null)
-    window.addEventListener('click', handleClickOutside)
+    document.addEventListener('pointerdown', handlePointerOutside, true)
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('resize', handleResize)
     return () => {
-      window.removeEventListener('click', handleClickOutside)
+      document.removeEventListener('pointerdown', handlePointerOutside, true)
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('resize', handleResize)
     }
@@ -2698,6 +2723,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                     <div className="relative flex items-center shrink-0" onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
+                        data-conv-menu-trigger="true"
                         onClick={(e) => {
                           e.stopPropagation()
                           if (activeMenuState?.conv.id === conv.id) {
@@ -3759,7 +3785,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                       <div className="flex items-center justify-between pt-1.5 mt-1">
                         <div className="flex items-center gap-1.5">
                           {/* Botón + con menú desplegable */}
-                          <div className="relative">
+                          <div ref={toolsMenuRef} className="relative">
                             <button
                               type="button"
                               onClick={() => setToolsMenuOpen(!toolsMenuOpen)}
@@ -4037,7 +4063,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
 
                 <div className="flex items-center justify-between pt-2 mt-1 border-t border-slate-100">
                   <div className="flex items-center gap-1.5 sm:gap-2">
-                    <div className="relative">
+                    <div ref={toolsMenuRef} className="relative">
                       <button
                         type="button"
                         onClick={() => setToolsMenuOpen(!toolsMenuOpen)}
@@ -4252,6 +4278,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
         activeMenuState &&
         createPortal(
           <div
+            ref={activeMenuPortalRef}
             style={{
               position: 'fixed',
               left: `${activeMenuState.left}px`,
@@ -4615,13 +4642,20 @@ function ChatMessage({
 
   useEffect(() => {
     if (!showMoreActions) return
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent) => {
       if (moreActionsRef.current && !moreActionsRef.current.contains(e.target as Node)) {
         setShowMoreActions(false)
       }
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMoreActions(false)
+    }
+    document.addEventListener('pointerdown', handleClickOutside, true)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handleClickOutside, true)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
   }, [showMoreActions])
 
   const buildWhatsappPedagogicalSummary = (docTitle: string, docContent: string): string => {

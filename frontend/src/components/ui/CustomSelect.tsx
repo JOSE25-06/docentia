@@ -65,10 +65,10 @@ export default function CustomSelect({
     )
   })
 
-  // Cerrar al hacer clic fuera
+  // Cerrar al hacer clic/tap fuera
   useEffect(() => {
     if (!isOpen) return
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: PointerEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setIsOpen(false)
         setSearchTerm('')
@@ -80,10 +80,10 @@ export default function CustomSelect({
         setSearchTerm('')
       }
     }
-    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('pointerdown', handleClickOutside, true)
     window.addEventListener('keydown', handleKeyDown)
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('pointerdown', handleClickOutside, true)
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [isOpen])

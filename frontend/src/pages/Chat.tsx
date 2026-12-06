@@ -671,6 +671,7 @@ export default function Chat() {
   }, [sessions, activeClassroom.id])
 
   const activeClassroomSessionsCount = activeClassroomSessions.length
+  const totalPortfolioSessionsCount = sessions.length
 
   const areaCompetencies = useMemo(() => {
     return getCnebAreaCompetencies(activeSkill.id)
@@ -2825,7 +2826,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                     ? 'bg-[#1D4ED8] text-white shadow-xs'
                     : 'text-slate-600 hover:text-[#071739]'
                 }`}
-                title="Carpeta Docente: Unidades, sesiones guardadas y exportación bimestral"
+                title={`Carpeta Docente: ${totalPortfolioSessionsCount} documento(s) guardado(s) (${activeClassroomSessionsCount} en la carpeta actual)`}
               >
                 <FolderOpen size={13} className="flex-shrink-0" />
                 <span className="sm:hidden">Carpeta</span>
@@ -2837,7 +2838,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                       : 'bg-blue-100 text-[#1D4ED8]'
                   }`}
                 >
-                  {activeClassroomSessionsCount}
+                  {totalPortfolioSessionsCount}
                 </span>
               </button>
             </nav>

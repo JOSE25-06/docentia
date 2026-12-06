@@ -601,9 +601,20 @@ export default function ClassroomPortfolioView({
                 <h1 className="text-lg sm:text-xl font-bold text-[#071739] tracking-tight">
                   Mis Aulas y Salones
                 </h1>
-                <span className="text-[10px] bg-[#EFF6FF] text-[#1D4ED8] font-bold px-2.5 py-0.5 rounded-full border border-blue-200">
-                  {classrooms.length} salones
-                </span>
+                {(() => {
+                  const hasGen = generalSessions.length > 0 || generalUnits.length > 0
+                  const folderCount = classrooms.length + (hasGen ? 1 : 0)
+                  return (
+                    <>
+                      <span className="text-[10px] bg-[#EFF6FF] text-[#1D4ED8] font-bold px-2.5 py-0.5 rounded-full border border-blue-200">
+                        {folderCount} {folderCount === 1 ? 'carpeta' : 'carpetas'}
+                      </span>
+                      <span className="text-[10px] bg-slate-100 text-slate-600 font-bold px-2.5 py-0.5 rounded-full border border-slate-200">
+                        {sessions.length} {sessions.length === 1 ? 'documento' : 'documentos'}
+                      </span>
+                    </>
+                  )
+                })()}
               </div>
               <p className="text-xs text-slate-600 mt-0.5">
                 Elige un salón para abrir sus unidades, sesiones guardadas y descargar su carpeta bimestral en Word.
@@ -736,11 +747,11 @@ export default function ClassroomPortfolioView({
                     <div className="grid grid-cols-2 gap-2 py-2.5 px-3 rounded-xl bg-[#F8FAFC] border border-slate-200 text-center">
                       <div>
                         <p className="text-xs font-bold text-[#071739]">{classroomUnits.length}</p>
-                        <p className="text-[10px] text-slate-500">Unidades</p>
+                        <p className="text-[10px] text-slate-500">{classroomUnits.length === 1 ? 'Unidad' : 'Unidades'}</p>
                       </div>
                       <div>
                         <p className="text-xs font-bold text-[#1D4ED8]">{totalSessions}</p>
-                        <p className="text-[10px] text-slate-500">Materiales</p>
+                        <p className="text-[10px] text-slate-500">{totalSessions === 1 ? 'Material' : 'Materiales'}</p>
                       </div>
                     </div>
                   </div>
@@ -816,11 +827,11 @@ export default function ClassroomPortfolioView({
                   <div className="grid grid-cols-2 gap-2 py-2.5 px-3 rounded-xl bg-[#F8FAFC] border border-slate-200 text-center">
                     <div>
                       <p className="text-xs font-bold text-[#071739]">{generalUnits.length}</p>
-                      <p className="text-[10px] text-slate-500">Carpetas / Unidades</p>
+                      <p className="text-[10px] text-slate-500">{generalUnits.length === 1 ? 'Unidad' : 'Unidades'}</p>
                     </div>
                     <div>
                       <p className="text-xs font-bold text-[#1D4ED8]">{generalSessions.length}</p>
-                      <p className="text-[10px] text-slate-500">Documentos</p>
+                      <p className="text-[10px] text-slate-500">{generalSessions.length === 1 ? 'Documento' : 'Documentos'}</p>
                     </div>
                   </div>
                 </div>

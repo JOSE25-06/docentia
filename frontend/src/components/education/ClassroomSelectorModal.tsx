@@ -183,7 +183,7 @@ export default function ClassroomSelectorModal() {
                   {/* List Header */}
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-500 tracking-wider uppercase">
-                      Tus salones registrados ({classrooms.length})
+                      Tus salones y carpetas ({classrooms.length + (hasGeneralFolder && classrooms.length > 0 ? 1 : 0)})
                     </span>
                     <button
                       type="button"

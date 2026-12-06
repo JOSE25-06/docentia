@@ -1705,11 +1705,14 @@ Incluye además un banco de 5 comentarios breves listos para copiar en las libre
     [conversationId, activeClassroom.id, activeSkill.id]
   )
 
+  const isSendingRef = useRef(false)
+
   // Send Message
   const handleSendMessage = async (customPrompt?: string, skillOverride?: PedagogicalSkill) => {
     const rawText = customPrompt !== undefined ? customPrompt : input
     const trimmed = rawText.trim()
-    if ((!trimmed && !extractedText && !attachedFile) || loading || extracting) return
+    if ((!trimmed && !extractedText && !attachedFile) || loading || extracting || isSendingRef.current) return
+    isSendingRef.current = true
 
     // Mantener siempre la especialidad activa elegida por el docente.
     // Queda prohibido forzar un cambio de chat o redireccionar automáticamente.
@@ -2139,6 +2142,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
         setUpgradeModalOpen(true)
       }
     } finally {
+      isSendingRef.current = false
       setLoading(false)
       loadConversations()
     }

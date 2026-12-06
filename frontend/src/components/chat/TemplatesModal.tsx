@@ -96,8 +96,11 @@ export default function TemplatesModal({
   }
 
   // Reset y recarga al abrir el modal
+  const selectingRef = useRef(false)
+
   useEffect(() => {
     if (isOpen) {
+      selectingRef.current = false
       setActiveTab('custom') // Primero Mis Plantillas
       setSearchQuery('')
       setSelectedCategory('Todas')
@@ -307,7 +310,10 @@ export default function TemplatesModal({
     }
   }
 
-  const handleSelectCneb = (prompt: string) => {
+  const handleSelectCneb = (prompt: string, e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    if (selectingRef.current) return
+    selectingRef.current = true
     onInsertPrompt(prompt)
     onClose()
   }
@@ -765,7 +771,7 @@ export default function TemplatesModal({
 
                             <button
                               type="button"
-                              onClick={() => handleSelectCneb(tpl.prompt)}
+                              onClick={(e) => handleSelectCneb(tpl.prompt, e)}
                               className="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white shadow-2xs cursor-pointer"
                             >
                               <span>Usar en chat</span>

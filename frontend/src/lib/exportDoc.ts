@@ -3141,8 +3141,12 @@ export function parsePracticeContent(content: string): {
 
   let currentEx: PracticeExerciseItem | null = null
 
-  const postSectionHeadingRegex = /^(?:FUNDAMENTACI[ÓO]N\s+TE[ÓO]RICA|MARCO\s+TE[ÓO]RICO|RESUMEN\s+TE[ÓO]RICO|S[ÍI]NTESIS\s+TE[ÓO]RICA|BASE\s+TE[ÓO]RICA|ANEXO(?:\s+\d+|\s*:|\s+[-—]|$)|TABLA\b|R[ÚU]BRICA(?:\s+DE|\s*:|$)|RUBRICA\b|LISTA\s+DE\s+COTEJO|INSTRUMENTO(?:\s+DE\s+EVALUACI[ÓO]N)?|CRITERIOS?\b|MATRIZ\b|SOLUCIONARIO\b|METACOGNICI[ÓO]N|AUTOEVALUACI[ÓO]N|ACTIVIDAD(?:ES)?\s+DE\s+EXTENSI[ÓO]N|TAREA\s+DOMICILIARIA|OBSERVACIONES\b|NOTA\s+PEDAG[ÓO]GICA|EXPORTACI[ÓO]N(?:\s+A\s+WORD)?|REFERENCIAS(?:\s+BIBLIOGR[ÁA]FICAS)?|BIBLIOGRAF[ÍI]A)\b/i
-  const levelDividerRegex = /^(?:EJERCICIOS\s+DE\s+APLICACI[ÓO]N(?:\s*\([^)]+\))?|NIVEL\s+(?:B[ÁA]SICO|INTERMEDIO|AVANZADO|PREUNIVERSITARIO|INICIAL|F[ÁA]CIL|MEDIO|DIF[ÍI]CIL|[IVX]+|\d+)(?:\s*[:\-–].*)?|BLOQUE\s+[IVX0-9]+(?:\s*[:\-–].*)?|PARTE\s+[IVX0-9]+(?:\s*[:\-–].*)?|SECCI[ÓO]N\s+[IVX0-9]+(?:\s*[:\-–].*)?|PROBLEMAS\s+(?:B[ÁA]SICOS|INTERMEDIOS|AVANZADOS|PROPUESTOS))$/i
+  const postSectionHeadingRegex = /^(?:(?:[IVX]+\.\s*)?(?:FUNDAMENTACI[ÓO]N\s+TE[ÓO]RICA|MARCO\s+TE[ÓO]RICO|RESUMEN\s+TE[ÓO]RICO|S[ÍI]NTESIS\s+TE[ÓO]RICA|BASE\s+TE[ÓO]RICA|ANEXO(?:\s+\d+|\s*:|\s+[-—]|$)|TABLA\b|R[ÚU]BRICA(?:\s+DE|\s*:|$)|RUBRICA\b|LISTA\s+DE\s+COTEJO|INSTRUMENTO(?:\s+DE\s+EVALUACI[ÓO]N)?|CRITERIOS?\b|MATRIZ\b|SOLUCIONARIO\b|METACOGNICI[ÓO]N|AUTOEVALUACI[ÓO]N|RETO\s+EXTRA(?:\s*\([^)]*\))?|RECOMENDACIONES\s+PEDAG[ÓO]GICAS|ORIENTACIONES\s+PEDAG[ÓO]GICAS|INDICACIONES\s+PARA\s+EL\s+DOCENTE|PAUTAS\s+DE\s+CORRECCI[ÓO]N|CLAVE\s+DE\s+RESPUESTAS|RESPUESTAS\s+(?:MODELO|CORRECTAS)|ACTIVIDAD(?:ES)?\s+DE\s+EXTENSI[ÓO]N|TAREA\s+DOMICILIARIA|OBSERVACIONES\b|NOTA\s+PEDAG[ÓO]GICA|EXPORTACI[ÓO]N(?:\s+A\s+WORD)?|REFERENCIAS(?:\s+BIBLIOGR[ÁA]FICAS)?|BIBLIOGRAF[ÍI]A))\b/i
+  const levelDividerRegex = /^(?:(?:[IVX]+\.\s*)?(?:EJERCICIOS\s+(?:PR[ÁA]CTICOS|DE\s+APLICACI[ÓO]N)(?:\s*\([^)]+\))?|PREGUNTAS\s+(?:DE\s+APLICACI[ÓO]N|PROPUESTAS)|NIVEL\s+(?:B[ÁA]SICO|INTERMEDIO|AVANZADO|PREUNIVERSITARIO|INICIAL|F[ÁA]CIL|MEDIO|DIF[ÍI]CIL|[IVX]+|\d+)(?:\s*[:\-–].*)?|BLOQUE\s+[IVX0-9]+(?:\s*[:\-–].*)?|PARTE\s+[IVX0-9]+(?:\s*[:\-–].*)?|SECCI[ÓO]N\s+[IVX0-9]+(?:\s*[:\-–].*)?|PROBLEMAS\s+(?:B[ÁA]SICOS|INTERMEDIOS|AVANZADOS|PROPUESTOS)))\s*:?$/i
+  const isNonQuestionItem = (stmt: string): boolean => {
+    const s = stmt.replace(/\*+/g, '').trim()
+    return /^(?:Tiempo\s+estimado\s*:|Dificultad\s+progresiva\s*:|Para\s+estudiantes\s+con\s+dificultades\s*:|Instrumento\s+de\s+evaluaci[oó]n\s+sugerido\s*:|\(Respuestas\s+variables\b|Conectores\s+de\s+[A-ZÁÉÍÓÚÑ\s-]+\s*\()/i.test(s)
+  }
 
   const consumeAnswerKeyAt = (startIdx: number): number => {
     if (currentEx) {
@@ -3273,13 +3277,36 @@ export function parsePracticeContent(content: string): {
 
       const exMatch = line.match(/^(\d{1,2})[.)]\s*(.*)$/)
       if (exMatch) {
-        if (currentEx) exercises.push(currentEx)
+        if (currentEx) {
+          exercises.push(currentEx)
+          currentEx = null
+        }
         let statement = exMatch[2]
-        // Sanitizar si la IA concatenó notas pedagógicas o bloque post-ejercicios en la misma línea
-        const cutIdx = statement.search(/(?:---\s*)?#+\s*(?:Nota\s+Pedagógica|Exportación\s+a\s+Word|FUNDAMENTACI[ÓO]N|MARCO\s+TE[ÓO]RICO|RESUMEN\s+TE[ÓO]RICO|ANEXO|R[ÚU]BRICA|LISTA\s+DE\s+COTEJO)/i)
+        // Sanitizar si la IA concatenó notas pedagógicas, secciones romanas o bloque post-ejercicios en la misma línea
+        const cutIdx = statement.search(/(?:---\s*)?(?:#+\s*(?:Nota\s+Pedagógica|Exportación\s+a\s+Word|FUNDAMENTACI[ÓO]N|MARCO\s+TE[ÓO]RICO|RESUMEN\s+TE[ÓO]RICO|ANEXO|R[ÚU]BRICA|LISTA\s+DE\s+COTEJO|RECOMENDACIONES\s+PEDAG[ÓO]GICAS|AUTOEVALUACI[ÓO]N|RETO\s+EXTRA)|(?:\b(?:II|III|IV|V)\.\s*(?:EJERCICIOS\s+PR[ÁA]CTICOS|AUTOEVALUACI[ÓO]N|RETO\s+EXTRA)|RECOMENDACIONES\s+PEDAG[ÓO]GICAS\s*:|CLAVE\s+DE\s+RESPUESTAS\s*:))/i)
         if (cutIdx !== -1) {
-          postContent.push(statement.slice(cutIdx).trim())
+          const tailStr = statement.slice(cutIdx).trim()
           statement = statement.slice(0, cutIdx).trim()
+          if (/^(?:RECOMENDACIONES\s+PEDAG[ÓO]GICAS|III\.\s*AUTOEVALUACI[ÓO]N|IV\.\s*RETO\s+EXTRA|CLAVE\s+DE\s+RESPUESTAS)/i.test(tailStr)) {
+            if (!isNonQuestionItem(statement) && statement.length > 0) {
+              exercises.push({
+                num: parseInt(exMatch[1], 10),
+                statement: cleanAllResidualCodeFences(statement),
+                diagram: null,
+                svgGraphic: null,
+                options: [],
+              })
+            }
+            inPostContent = true
+            postContent.push(tailStr)
+            continue
+          } else if (!/^(?:II\.\s*EJERCICIOS)/i.test(tailStr)) {
+            postContent.push(tailStr)
+          }
+        }
+
+        if (isNonQuestionItem(statement)) {
+          continue
         }
 
         let svgGraphic: string | null = null
@@ -3366,7 +3393,7 @@ export function parsePracticeContent(content: string): {
           currentEx.options.push(line)
         } else {
           // Cortar si en la misma línea viene un encabezado post-ejercicios, clave o nota
-          const cutIdx = line.search(/(?:---\s*)?(?:#+\s*(?:Nota\s+Pedagógica|Exportación\s+a\s+Word|FUNDAMENTACI[ÓO]N|MARCO\s+TE[ÓO]RICO|RESUMEN\s+TE[ÓO]RICO|ANEXO|R[ÚU]BRICA|LISTA\s+DE\s+COTEJO|SOLUCIONARIO|METACOGNICI[ÓO]N)|(?:#+\s*|\*{1,3}\s*)?CLAVE\s+DE\s+RESPUESTAS\b)/i)
+          const cutIdx = line.search(/(?:---\s*)?(?:#+\s*(?:Nota\s+Pedagógica|Exportación\s+a\s+Word|FUNDAMENTACI[ÓO]N|MARCO\s+TE[ÓO]RICO|RESUMEN\s+TE[ÓO]RICO|ANEXO|R[ÚU]BRICA|LISTA\s+DE\s+COTEJO|SOLUCIONARIO|METACOGNICI[ÓO]N|RECOMENDACIONES\s+PEDAG[ÓO]GICAS|AUTOEVALUACI[ÓO]N|RETO\s+EXTRA)|(?:#+\s*|\*{1,3}\s*)?CLAVE\s+DE\s+RESPUESTAS\b|(?:III|IV|V)\.\s*(?:AUTOEVALUACI[ÓO]N|RETO\s+EXTRA)|RECOMENDACIONES\s+PEDAG[ÓO]GICAS\s*:)/i)
           if (cutIdx !== -1) {
             const prefix = line.slice(0, cutIdx).trim()
             if (prefix) currentEx.statement += ' ' + prefix
@@ -3397,13 +3424,8 @@ export function parsePracticeContent(content: string): {
         i = consumeAnswerKeyAt(i)
         continue
       }
-      const exResumeMatch = line.match(/^(\d{1,2})[.)]\s*(.*)$/)
-      const isLevelDivider = levelDividerRegex.test(line.replace(/^#{1,6}\s*/, '').replace(/^[*_`]+|[*_`]+$/g, '').trim())
-      if (exResumeMatch || isLevelDivider) {
-        inPostContent = false
-        i--
-        continue
-      }
+      // Una vez en sección posterior (Clave, Recomendaciones, Autoevaluación, Rúbrica),
+      // NUNCA reabrir la captura de ejercicios para evitar convertir notas docentes en preguntas.
       postContent.push(line)
     }
   }
@@ -5376,7 +5398,7 @@ export function buildPracticePdfDocument(
       pdf.text(`Área: ${area}   |   Grado y Sección: ${gradeSec}`, marginLeft + textOffsetX, curY + 11.5)
       pdf.text(`Docente: ${teacher}   |   Año Lectivo: 2026`, marginLeft + textOffsetX, curY + 16.8)
 
-      const badgeW = 55
+      const badgeW = 60
       const badgeH = 14
       const badgeX = marginLeft + totalContentWidth - badgeW - 4
       const badgeY = curY + 4.5
@@ -5384,12 +5406,18 @@ export function buildPracticePdfDocument(
       pdf.setDrawColor(67, 56, 202)
       pdf.rect(badgeX, badgeY, badgeW, badgeH, 'FD')
 
+      const rawBadge = sanitizeForPdfText(badgeTitle)
+      const badgeFontSize = rawBadge.length > 22 ? 7.2 : 8.5
       pdf.setFont('helvetica', 'bold')
-      pdf.setFontSize(8.5)
+      pdf.setFontSize(badgeFontSize)
       pdf.setTextColor(255, 255, 255)
-      const badgeText = sanitizeForPdfText(badgeTitle).slice(0, 32)
-      const badgeTextW = pdf.getTextWidth(badgeText)
-      pdf.text(badgeText, badgeX + (badgeW - badgeTextW) / 2, badgeY + 8.8)
+      const badgeLines = pdf.splitTextToSize(rawBadge, badgeW - 5).slice(0, 2)
+      const lineStep = badgeFontSize * 0.48
+      const startBadgeY = badgeLines.length === 1 ? badgeY + 8.6 : badgeY + 5.8
+      badgeLines.forEach((bl: string, idx: number) => {
+        const tw = pdf.getTextWidth(bl)
+        pdf.text(bl, badgeX + (badgeW - tw) / 2, startBadgeY + idx * lineStep)
+      })
 
       curY += boxH + 8
 

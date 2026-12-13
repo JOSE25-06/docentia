@@ -15,6 +15,7 @@ import { metrics } from '../lib/metrics';
 import { generateSpeech } from '../lib/tts';
 import { getPedagogicalGrounding, getCurriculumCompendium } from '../lib/pedagogicalEngine';
 import { getRagContext, getHybridRagContext, verifyResponseGrounding } from '../lib/ragEngine';
+import { openRouter, OpenRouterError } from '../lib/openrouter';
 import { generatePedagogicalFallbackResponse, stripInternalDirectives } from '../lib/pedagogicalFallback';
 import { getTaxonomySlice } from '../knowledge/taxonomy';
 import { validateAndNormalizeDocumentOutput } from '../lib/documentContract';
@@ -1534,8 +1535,14 @@ DEBES redactar una FICHA DE TRABAJO PEDAGÓGICA AUTÉNTICA DE COMUNICACIÓN:
    - Nivel Literal (identificar datos explícitos del texto).
    - Nivel Inferencial (deducir la intención del autor, tema central, causa-efecto o sentido figurado).
    - Nivel Crítico-Reflexivo (opinar críticamente sobre el contenido, postura del autor o forma del texto).
-3. Cada pregunta incluye 4 o 5 alternativas ordenadas (a, b, c, d) o consigna breve.
-4. CLAVE DE RESPUESTAS AL FINAL:
+3. REGLAS ESTRICTAS DE ESTRUCTURA PARA EXÁMENES Y PRÁCTICAS (OBLIGATORIO):
+   - Usa numeración ÚNICA Y CONTINUA (1., 2., 3., ..., 10.) EXCLUSIVAMENTE para las preguntas o ítems del examen/práctica.
+   - ⛔ PROHIBIDO usar listas numeradas (1., 2., 3.) para resúmenes teóricos previos, "Tiempo estimado", "Recomendaciones pedagógicas" o para la clave de respuestas. Si incluyes teoría breve previa, usa viñetas (- o •), nunca números.
+   - ⛔ PROHIBIDO reiniciar la numeración en 1. dentro del mismo documento, repetir preguntas o cortar enunciados.
+   - Cada pregunta de opción múltiple DEBE incluir sus alternativas claras (a), b), c), d)) en líneas separadas debajo del enunciado.
+   - Separa siempre los encabezados de sección (## ...) en su propia línea, nunca pegados al final de un párrafo o ítem.
+   - NO incluyas secciones de "Recomendaciones pedagógicas" dentro de la ficha imprimible del estudiante.
+4. CLAVE DE RESPUESTAS AL FINAL (formato compacto en una sola línea):
    CLAVE DE RESPUESTAS: 1-a | 2-c | 3-b | 4-d | ...
 
 ⛔ PROHIBICIÓN TOTAL DE BORDES ASCII ART:
@@ -1577,9 +1584,9 @@ DIRECTIVA SUPREMA — FICHA DE ACTIVIDADES Y EJERCICIOS PEDAGÓGICOS (CNEB)
 ════════════════════════════════════════════════════════════════
 El docente solicita ejercicios, actividades o una ficha de trabajo para su área.
 DEBES redactar una ficha estructurada y contextualizada según el CNEB y el grado escolar:
-1. Actividades secuenciadas por nivel de complejidad (Básico, Intermedio, Avanzado).
-2. Preguntas claras con alternativas de respuesta o pautas de desarrollo guiadas.
-3. Instrumento o clave de verificación al final.
+1. Numeración ÚNICA Y CONTINUA (1., 2., 3., ...) exclusivamente para las preguntas/ejercicios secuenciados por nivel de complejidad (Básico, Intermedio, Avanzado). Nunca uses listas numeradas para teoría previa, "Tiempo estimado" ni "Recomendaciones pedagógicas".
+2. Preguntas claras con alternativas de respuesta (a, b, c, d) en líneas separadas o pautas de desarrollo guiadas, sin repetir ítems ni cortar enunciados.
+3. CLAVE DE RESPUESTAS: 1-a | 2-b | ... en formato compacto al final (sin reiniciar numeración).
 ⛔ PROHIBICIÓN TOTAL DE BORDES ASCII ART: NO utilices caracteres de dibujo de cajas como ╔, ═, ║, ┌, ─, ┐, │, └, ┘. Usa Markdown estándar.
 REGLA DE BLOQUE: Envuelve el documento dentro de \`\`\`document para su descarga directa.
 ════════════════════════════════════════════════════════════════\n\n`;
@@ -1775,9 +1782,6 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
 
         try {
           console.log(`[AI Engine] Intentando OpenRouter (${openrouterModel})...`);
-          const controller = new AbortController();
-          const unbindAbort = bindClientAbort(controller);
-          const timeoutId = setTimeout(() => controller.abort(), requiresHighCapacity ? 150000 : 90000);
 
           // DeepSeek soporta hasta 8192 output tokens; modelos :free soportan hasta 6144; Gemini/Claude 12288+
           const modelMaxTokens = openrouterModel.includes('deepseek')
@@ -1787,74 +1791,39 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
               : maxTokens;
           const modelMessages = prepareMessagesForModel(formattedMessages, openrouterModel);
 
-          let orRes: Response;
-          try {
-            orRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-              method: 'POST',
-              headers: {
-                'Authorization': `Bearer ${openrouterKey}`,
-                'Content-Type': 'application/json',
-                'HTTP-Referer': (process.env.FRONTEND_URL || 'https://www.docentia.lat').split(',')[0].trim(),
-                'X-Title': 'Docentia',
-              },
-              body: JSON.stringify({
-                model: openrouterModel,
-                messages: modelMessages,
-                temperature: 0.2,
-                max_tokens: modelMaxTokens,
-                stream: isStream,
-                include_reasoning: false,
-              }),
-              signal: controller.signal,
-            });
-          } finally {
-            clearTimeout(timeoutId);
-            unbindAbort();
-          }
+          const orResult = await openRouter.chatCompletion(modelMessages as any, {
+            model: openrouterModel,
+            temperature: 0.2,
+            maxTokens: modelMaxTokens,
+            stream: isStream,
+            timeoutMs: requiresHighCapacity ? 150000 : 90000,
+            maxRetries: 1,
+            includeReasoning: false,
+            signal: clientAbortController.signal,
+            onChunk: isStream ? sendStreamChunk : undefined,
+          });
 
-          if (orRes.ok) {
-            if (isStream) {
-              const streamedText = await streamOpenAICompatible(orRes, sendStreamChunk, controller.signal);
-              if (streamedText) {
-                assistantMessage = streamedText;
-                metrics.recordAiCall({
-                  agentId,
-                  provider: 'openrouter',
-                  model: openrouterModel,
-                  success: true,
-                  durationMs: Date.now() - startTime,
-                });
-                console.log(`[AI Engine] Éxito con OpenRouter Stream (${openrouterModel}) en ${Date.now() - startTime}ms`);
-                break;
-              } else {
-                console.warn(`[AI Engine] OpenRouter Stream (${openrouterModel}) finalizó sin texto en stream. Continuando con siguiente modelo.`);
-              }
-            } else {
-              const data: any = await orRes.json();
-              const textContent = data.choices?.[0]?.message?.content || '';
-              if (textContent) {
-                assistantMessage = textContent;
-                metrics.recordAiCall({
-                  agentId,
-                  provider: 'openrouter',
-                  model: openrouterModel,
-                  success: true,
-                  durationMs: Date.now() - startTime,
-                });
-                console.log(`[AI Engine] Éxito con OpenRouter (${openrouterModel}) en ${Date.now() - startTime}ms`);
-                break;
-              }
-            }
-          } else {
-            const errData = await orRes.text().catch(() => '');
-            console.warn(`[AI Engine] OpenRouter error on ${openrouterModel} (${orRes.status}):`, errData);
-            if (orRes.status === 402 || orRes.status === 401) {
-              console.warn(`[AI Engine] OpenRouter no disponible (${orRes.status}). Interrumpiendo reintentos y pasando al siguiente proveedor.`);
-              break;
-            }
+          if (orResult.content) {
+            assistantMessage = orResult.content;
+            metrics.recordAiCall({
+              agentId,
+              provider: 'openrouter',
+              model: orResult.model || openrouterModel,
+              success: true,
+              durationMs: Date.now() - startTime,
+            });
+            console.log(`[AI Engine] Éxito con OpenRouter ${isStream ? 'Stream ' : ''}(${openrouterModel}) en ${Date.now() - startTime}ms${orResult.usage?.totalTokens ? ` [${orResult.usage.totalTokens} tokens]` : ''}`);
+            break;
           }
         } catch (orErr: any) {
           console.warn(`[AI Engine] OpenRouter error on ${openrouterModel}:`, orErr?.message || orErr);
+          if (
+            orErr instanceof OpenRouterError &&
+            (orErr.code === 'INVALID_API_KEY' || orErr.code === 'INSUFFICIENT_CREDITS' || orErr.code === 'MISSING_API_KEY' || orErr.code === 'ABORTED')
+          ) {
+            console.warn(`[AI Engine] OpenRouter interrumpido (${orErr.code}). Pasando al siguiente proveedor.`);
+            break;
+          }
         }
       }
     }

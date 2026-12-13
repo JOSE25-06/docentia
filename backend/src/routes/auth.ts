@@ -250,3 +250,43 @@ authRouter.get('/me', requireAuth, async (req: any, res) => {
   }
 });
 
+authRouter.post('/change-password', requireAuth, authRateLimiter, async (req: any, res) => {
+  try {
+    if (isDemoSandboxRequest(req)) {
+      return res.status(403).json({ error: 'Las cuentas de demostración no permiten cambiar la contraseña.' });
+    }
+
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || !newPassword || typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
+      return res.status(400).json({ error: 'Debes ingresar tu contraseña actual y la nueva contraseña.' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 6 caracteres.' });
+    }
+    if (newPassword.length > 128) {
+      return res.status(400).json({ error: 'La nueva contraseña no puede exceder 128 caracteres.' });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ error: 'La nueva contraseña debe ser diferente a la actual.' });
+    }
+
+    const user = await db.query.users.findFirst({ where: eq(users.id, req.userId) });
+    if (!user) {
+      return res.status(404).json({ error: 'Usuario no encontrado.' });
+    }
+
+    const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!valid) {
+      return res.status(401).json({ error: 'La contraseña actual es incorrecta.' });
+    }
+
+    const newHash = await bcrypt.hash(newPassword, 12);
+    await db.update(users).set({ passwordHash: newHash }).where(eq(users.id, req.userId));
+
+    res.json({ success: true, message: 'Contraseña actualizada correctamente.' });
+  } catch (err) {
+    console.error('[Auth] Error en /auth/change-password:', err);
+    res.status(500).json({ error: 'Error interno al actualizar la contraseña.' });
+  }
+});
+

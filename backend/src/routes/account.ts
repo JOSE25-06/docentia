@@ -1,9 +1,11 @@
 import { Router } from 'express';
+import bcrypt from 'bcrypt';
 import { db } from '../db';
 import { users, subscriptions, questionUsageLogs, conversations, teacherWorkspaces } from '../db/schema';
 import { eq, and, sql } from 'drizzle-orm';
 import { requireAuth } from '../middleware/auth';
 import { AuthRequest } from '../middleware/auth';
+import { invalidateUserSubscriptionCache } from '../middleware/subscription';
 import { getOrEnsureDemoSandboxSession, isDemoSandboxRequest } from '../lib/demoSandbox';
 
 export const accountRouter = Router();
@@ -229,5 +231,36 @@ accountRouter.put('/workspace', requireAuth, async (req: AuthRequest, res) => {
   } catch (err) {
     console.error('[Account] Error guardando workspace docente:', err);
     res.status(500).json({ error: 'Error interno al guardar el espacio de trabajo' });
+  }
+});
+
+accountRouter.delete('/', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    if (isDemoSandboxRequest(req)) {
+      return res.status(403).json({ error: 'Las sesiones de demostración no requieren eliminación manual.' });
+    }
+
+    const { password } = req.body || {};
+    if (!password || typeof password !== 'string') {
+      return res.status(400).json({ error: 'Debes confirmar tu contraseña para eliminar la cuenta.' });
+    }
+
+    const user = await db.query.users.findFirst({ where: eq(users.id, req.userId!) });
+    if (!user) {
+      return res.status(404).json({ error: 'Usuario no encontrado.' });
+    }
+
+    const valid = await bcrypt.compare(password, user.passwordHash);
+    if (!valid) {
+      return res.status(401).json({ error: 'Contraseña incorrecta.' });
+    }
+
+    await db.delete(users).where(eq(users.id, req.userId!));
+    invalidateUserSubscriptionCache(req.userId!);
+
+    res.json({ success: true, message: 'Tu cuenta y todos tus datos han sido eliminados permanentemente.' });
+  } catch (err) {
+    console.error('[Account] Error eliminando cuenta:', err);
+    res.status(500).json({ error: 'Error interno al eliminar la cuenta.' });
   }
 });

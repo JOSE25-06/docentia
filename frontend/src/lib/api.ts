@@ -191,6 +191,11 @@ export const api = {
         '/auth/me',
         { method: 'GET' }
       ),
+    changePassword: (data: { currentPassword: string; newPassword: string }) =>
+      request<{ success: boolean; message: string }>(
+        '/auth/change-password',
+        { method: 'POST', body: JSON.stringify(data) }
+      ),
   },
 
   chat: {
@@ -495,6 +500,11 @@ export const api = {
       request<{ ok: boolean; updatedAt: string }>('/account/workspace', {
         method: 'PUT',
         body: JSON.stringify({ data }),
+      }),
+    deleteAccount: (password: string) =>
+      request<{ success: boolean; message: string }>('/account', {
+        method: 'DELETE',
+        body: JSON.stringify({ password }),
       }),
   },
 

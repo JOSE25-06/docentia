@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import {
   ChevronLeft, LogOut,
-  Zap, Clock, Save, Check
+  Zap, Clock, Save, Check, KeyRound, Trash2
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuth } from '@/context/AuthContext'
@@ -36,6 +36,16 @@ export default function Account() {
   const [schoolName, setSchoolName] = useState(user?.school_name || '')
   const [dreUgel, setDreUgel] = useState(user?.ugel ? (user.dre ? `${user.ugel} - ${user.dre}` : user.ugel) : '')
   const [levelArea, setLevelArea] = useState(user?.level === 'primaria' ? 'Primaria' : user?.level === 'secundaria' ? 'Secundaria' : '')
+
+  // Password change state
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [changingPassword, setChangingPassword] = useState(false)
+
+  // Account deletion state
+  const [deletePassword, setDeletePassword] = useState('')
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deletingAccount, setDeletingAccount] = useState(false)
 
   useEffect(() => {
     api.account.usage()
@@ -149,6 +159,44 @@ export default function Account() {
     navigate('/login')
   }
 
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!currentPassword || newPassword.length < 6) {
+      toast.error('La nueva contraseña debe tener al menos 6 caracteres.')
+      return
+    }
+    setChangingPassword(true)
+    try {
+      const res = await api.auth.changePassword({ currentPassword, newPassword })
+      toast.success(res.message || 'Contraseña actualizada correctamente.')
+      setCurrentPassword('')
+      setNewPassword('')
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo actualizar la contraseña.')
+    } finally {
+      setChangingPassword(false)
+    }
+  }
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!deletePassword) {
+      toast.error('Ingresa tu contraseña para confirmar la eliminación.')
+      return
+    }
+    setDeletingAccount(true)
+    try {
+      await api.account.deleteAccount(deletePassword)
+      toast.success('Tu cuenta ha sido eliminada permanentemente.')
+      logout()
+      navigate('/login', { replace: true })
+    } catch (err: any) {
+      toast.error(err?.message || 'No se pudo eliminar la cuenta.')
+    } finally {
+      setDeletingAccount(false)
+    }
+  }
+
   const isUnlimited = usageData.isUnlimited
   const limit = usageData.limit ?? 250
   const used = usageData.questionsThisMonth
@@ -240,11 +288,13 @@ export default function Account() {
 
           <div className="space-y-3.5">
             <div>
-              <label className="block text-xs font-semibold text-[#071739] mb-1">
+              <label htmlFor="account-fullname" className="block text-xs font-semibold text-[#071739] mb-1">
                 Nombre Completo
               </label>
               <input
+                id="account-fullname"
                 type="text"
+                maxLength={100}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs text-[#0F172A] placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-600/15 transition-all"
@@ -252,35 +302,40 @@ export default function Account() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#071739] mb-1">
-                Correo Electrónico
+              <label htmlFor="account-email" className="block text-xs font-semibold text-[#071739] mb-1">
+                Correo Electrónico (Identificador de acceso)
               </label>
               <input
+                id="account-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs text-[#0F172A] placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-600/15 transition-all"
+                readOnly
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-100 text-xs text-slate-500 cursor-not-allowed focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-[#071739] mb-1">
+                <label htmlFor="account-school" className="block text-xs font-semibold text-[#071739] mb-1">
                   Institución Educativa
                 </label>
                 <input
+                  id="account-school"
                   type="text"
+                  maxLength={150}
                   value={schoolName}
                   onChange={(e) => setSchoolName(e.target.value)}
                   className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs text-[#0F172A] placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-600/15 transition-all"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#071739] mb-1">
+                <label htmlFor="account-ugel" className="block text-xs font-semibold text-[#071739] mb-1">
                   DRE / UGEL
                 </label>
                 <input
+                  id="account-ugel"
                   type="text"
+                  maxLength={100}
                   value={dreUgel}
                   onChange={(e) => setDreUgel(e.target.value)}
                   className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs text-[#0F172A] placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-600/15 transition-all"
@@ -289,11 +344,13 @@ export default function Account() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#071739] mb-1">
+              <label htmlFor="account-level" className="block text-xs font-semibold text-[#071739] mb-1">
                 Nivel y Área Asignada
               </label>
               <input
+                id="account-level"
                 type="text"
+                maxLength={100}
                 value={levelArea}
                 onChange={(e) => setLevelArea(e.target.value)}
                 className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs text-[#0F172A] placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-600/15 transition-all"
@@ -329,6 +386,120 @@ export default function Account() {
                 </>
               )}
             </button>
+          </div>
+        </motion.div>
+
+        {/* Security: Password Change & Account Deletion */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-[0_4px_18px_rgba(7,23,57,0.04)] space-y-5"
+        >
+          <div className="flex items-center gap-2">
+            <KeyRound size={15} className="text-[#1D4ED8]" />
+            <h3 className="text-xs font-bold text-[#1D4ED8] uppercase tracking-wider">
+              Seguridad de la Cuenta
+            </h3>
+          </div>
+
+          <form onSubmit={handleChangePassword} className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+            <div>
+              <label htmlFor="account-curr-pass" className="block text-xs font-semibold text-[#071739] mb-1">
+                Contraseña Actual
+              </label>
+              <input
+                id="account-curr-pass"
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#2563EB]"
+              />
+            </div>
+            <div>
+              <label htmlFor="account-new-pass" className="block text-xs font-semibold text-[#071739] mb-1">
+                Nueva Contraseña (mín. 6 caracteres)
+              </label>
+              <input
+                id="account-new-pass"
+                type="password"
+                required
+                minLength={6}
+                maxLength={128}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs text-[#0F172A] focus:bg-white focus:outline-none focus:border-[#2563EB]"
+              />
+            </div>
+            <div className="sm:col-span-2 flex justify-end">
+              <button
+                type="submit"
+                disabled={changingPassword}
+                className="px-4 py-2 rounded-full text-xs font-bold border border-slate-200 hover:border-[#2563EB] text-[#071739] hover:bg-[#EFF6FF] transition-all cursor-pointer disabled:opacity-50"
+              >
+                {changingPassword ? 'Actualizando...' : 'Actualizar contraseña'}
+              </button>
+            </div>
+          </form>
+
+          <div className="pt-4 border-t border-slate-200 space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <p className="text-xs font-bold text-rose-700">Zona de Peligro</p>
+                <p className="text-[11px] text-slate-500">
+                  Elimina permanentemente tu cuenta y todo tu historial pedagógico.
+                </p>
+              </div>
+              {!showDeleteConfirm && (
+                <button
+                  type="button"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className="flex items-center gap-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl transition-all cursor-pointer"
+                >
+                  <Trash2 size={14} />
+                  <span>Eliminar cuenta</span>
+                </button>
+              )}
+            </div>
+
+            {showDeleteConfirm && (
+              <form onSubmit={handleDeleteAccount} className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 space-y-3">
+                <p className="text-xs font-semibold text-rose-800">
+                  Esta acción no se puede deshacer. Ingresa tu contraseña para confirmar:
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="password"
+                    required
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="Contraseña actual"
+                    aria-label="Contraseña para confirmar eliminación de cuenta"
+                    className="flex-1 h-9 px-3 rounded-xl border border-rose-200 bg-white text-xs text-[#0F172A] focus:outline-none focus:border-rose-500"
+                  />
+                  <button
+                    type="submit"
+                    disabled={deletingAccount}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    {deletingAccount ? 'Eliminando...' : 'Confirmar eliminación'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDeleteConfirm(false)
+                      setDeletePassword('')
+                    }}
+                    className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-white transition-all cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </motion.div>
       </main>

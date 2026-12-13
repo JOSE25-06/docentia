@@ -3,14 +3,14 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import { useAuth } from '@/context/AuthContext'
 import { Loader2 } from 'lucide-react'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import Login from '@/pages/Login'
 
-const Dashboard = lazy(() => import('@/pages/Dashboard'))
 const Chat = lazy(() => import('@/pages/Chat'))
 const Account = lazy(() => import('@/pages/Account'))
 const AdminDashboard = lazy(() => import('@/pages/AdminDashboard'))
 const SharedConversation = lazy(() => import('@/pages/SharedConversation'))
-const LandingPage = lazy(() => import('@/pages/LandingPage'))
+const NotFound = lazy(() => import('@/pages/NotFound'))
 function PageFallback() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center relative overflow-hidden">
@@ -41,9 +41,10 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   return (
-    <AnimatePresence mode="wait">
-      <Suspense fallback={<PageFallback />}>
-        <Routes>
+    <ErrorBoundary>
+      <AnimatePresence mode="wait">
+        <Suspense fallback={<PageFallback />}>
+          <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/info" element={<Navigate to="/dashboard" replace />} />
           <Route path="/landing" element={<Navigate to="/dashboard" replace />} />
@@ -99,9 +100,10 @@ export default function App() {
             }
           />
           <Route path="/shared/:token" element={<SharedConversation />} />
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
     </AnimatePresence>
+    </ErrorBoundary>
   )
 }

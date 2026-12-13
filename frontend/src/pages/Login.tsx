@@ -365,6 +365,8 @@ export default function Login() {
 
               {error && (
                 <motion.div
+                  role="alert"
+                  aria-live="polite"
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   className="text-xs p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold"

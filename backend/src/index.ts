@@ -15,6 +15,10 @@ import { savedRouter } from './routes/saved';
 import { memoryRouter } from './routes/memory';
 import { classroomMemoryRouter } from './routes/classroomMemory';
 import { initNewTables } from './db/init';
+import { db } from './db';
+import { sql } from 'drizzle-orm';
+import { isDatabaseConfigured } from './lib/demoSandbox';
+import { openRouter } from './lib/openrouter';
 import { startKeepAlive, getKeepAliveStatus } from './lib/keepAlive';
 import { securityShieldMiddleware } from './middleware/securityShield';
 
@@ -134,6 +138,44 @@ app.use('/saved', savedRouter);
 app.use('/memory', memoryRouter);
 app.use('/classroom-memory', classroomMemoryRouter);
 
+app.get('/health', async (_, res) => {
+  const mem = process.memoryUsage();
+  let dbStatus: 'ok' | 'unconfigured' | 'error' = isDatabaseConfigured() ? 'ok' : 'unconfigured';
+  if (dbStatus === 'ok') {
+    try {
+      await db.execute(sql`SELECT 1`);
+    } catch {
+      dbStatus = 'error';
+    }
+  }
+
+  res.json({
+    status: dbStatus === 'error' ? 'degraded' : 'ok',
+    timestamp: new Date().toISOString(),
+    uptimeSeconds: Math.floor(process.uptime()),
+    database: dbStatus,
+    ai: {
+      openrouterConfigured: openRouter.hasApiKey(),
+      defaultModel: openRouter.getDefaultModel(),
+    },
+    keepAlive: getKeepAliveStatus(),
+    memory: {
+      rssMB: Math.round(mem.rss / 1024 / 1024),
+      heapUsedMB: Math.round(mem.heapUsed / 1024 / 1024),
+      heapTotalMB: Math.round(mem.heapTotal / 1024 / 1024),
+    },
+    nodeVersion: process.version,
+  });
+});
+
+// Ruta no encontrada (404 JSON estandarizado)
+app.use((req, res) => {
+  res.status(404).json({
+    error: `Ruta no encontrada: ${req.method} ${req.originalUrl}`,
+    code: 'NOT_FOUND',
+  });
+});
+
 // Manejador global de errores para evitar fugas de stack traces o rutas internas
 app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (res.headersSent) {
@@ -147,23 +189,6 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   res.status(status).json({
     error: status === 500 ? 'Ocurrió un error interno en el servidor.' : (err?.message || 'Solicitud inválida'),
     code: isCorsError ? 'CORS_ERROR' : 'INTERNAL_SERVER_ERROR',
-  });
-});
-
-
-app.get('/health', (_, res) => {
-  const mem = process.memoryUsage();
-  res.json({
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-    uptimeSeconds: Math.floor(process.uptime()),
-    keepAlive: getKeepAliveStatus(),
-    memory: {
-      rssMB: Math.round(mem.rss / 1024 / 1024),
-      heapUsedMB: Math.round(mem.heapUsed / 1024 / 1024),
-      heapTotalMB: Math.round(mem.heapTotal / 1024 / 1024),
-    },
-    nodeVersion: process.version,
   });
 });
 

@@ -58,8 +58,10 @@ export const DESIGN_TOKENS = {
     afterBodyPt: 120, // 6 pt
     beforeSectionPt: 280, // 14 pt
     afterSectionPt: 120, // 6 pt
-    betweenQuestionsPt: 240, // 12 pt
-    betweenOptionsPt: 60, // 3 pt
+    betweenQuestionsPt: 280, // 14 pt antes de cada pregunta
+    afterQuestionPt: 120, // 6 pt entre la pregunta y sus opciones (efecto Enter)
+    betweenOptionsPt: 80, // 4 pt entre opciones
+    afterLastOptionPt: 200, // 10 pt extra después de la última opción
     answerLineBeforePt: 200, // 10 pt
     answerLineAfterPt: 80, // 4 pt
   },
@@ -224,7 +226,7 @@ export function buildDocxStyles(): IStylesOptions {
             left: indents.questionHangingTwips,
             hanging: indents.questionHangingTwips,
           },
-          spacing: { before: spacing.betweenQuestionsPt, after: spacing.betweenOptionsPt, line: spacing.line150 },
+          spacing: { before: spacing.betweenQuestionsPt, after: spacing.afterQuestionPt, line: spacing.line150 },
           keepNext: true,
           keepLines: true,
         },
@@ -244,7 +246,7 @@ export function buildDocxStyles(): IStylesOptions {
           indent: {
             left: indents.optionLeftTwips,
           },
-          spacing: { before: 0, after: spacing.betweenOptionsPt, line: spacing.line115 },
+          spacing: { before: 0, after: spacing.betweenOptionsPt, line: spacing.line150 },
           keepLines: true,
         },
       },

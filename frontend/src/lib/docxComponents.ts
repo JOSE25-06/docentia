@@ -425,6 +425,9 @@ export function mcQuestion(
       elements.push(
         new Paragraph({
           style: DOCX_STYLE_IDS.option,
+          spacing: isLast
+            ? { before: 0, after: spacing.afterLastOptionPt, line: spacing.line150 }
+            : undefined,
           keepNext: !isLast,
           keepLines: true,
           children: [

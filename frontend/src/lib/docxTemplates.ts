@@ -508,16 +508,17 @@ export function buildEditorialDocx(
       continue
     }
 
-    // Párrafo normal de lectura o cuerpo (justificado con 1.3 en lecturas largas)
+    // Párrafo normal de lectura, cuerpo o clave de solucionario
     const isLongReading = inReadingBlock && plain.length > 180
+    const isSolutionKeyLine = kind === 'SOLUCIONARIO' && /^\d{1,2}[.)]\s+/.test(plain)
     children.push(
       new Paragraph({
         style: DOCX_STYLE_IDS.bodyText,
         alignment: isLongReading ? AlignmentType.JUSTIFIED : AlignmentType.LEFT,
         spacing: {
-          before: 0,
-          after: DESIGN_TOKENS.spacing.afterBodyPt,
-          line: isLongReading ? DESIGN_TOKENS.spacing.line130 : DESIGN_TOKENS.spacing.line115,
+          before: isSolutionKeyLine ? 60 : 0,
+          after: isSolutionKeyLine ? DESIGN_TOKENS.spacing.afterQuestionPt : DESIGN_TOKENS.spacing.afterBodyPt,
+          line: isLongReading ? DESIGN_TOKENS.spacing.line130 : DESIGN_TOKENS.spacing.line150,
         },
         children: buildRuns(trimmed),
       })

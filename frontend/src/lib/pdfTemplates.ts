@@ -1,7 +1,7 @@
 import { jsPDF } from 'jspdf'
 import { DESIGN_TOKENS } from './designTokens'
-import { docKindLabel, EditorialMeta, EmbeddedFigureAsset } from './docxTemplates'
-import { parseExamToIR } from './examDocumentIR'
+import { docKindLabel, EditorialDocKind, EditorialMeta, EmbeddedFigureAsset, cleanEditorialMarkdown } from './docxTemplates'
+import { parseExamToIR, stripMarkdownArtifacts } from './examDocumentIR'
 
 const C_NAVY: [number, number, number] = [31, 56, 100]
 const C_BLACK: [number, number, number] = [0, 0, 0]
@@ -519,6 +519,242 @@ export function buildStudentExamPdf(
     pdf.setFontSize(9)
     pdf.setTextColor(...C_GRAY_MED)
     pdf.text(`${docKindLabel('EXAMEN')} · ${ir.meta.year || '2026'}`, marginLeft, pageHeight - 10)
+    pdf.text(`Página ${p} de ${totalPages}`, marginLeft + usableW, pageHeight - 10, { align: 'right' })
+  }
+}
+
+/**
+ * Renderizador editorial unificado en PDF para cualquier material docente:
+ * Sesiones de Aprendizaje, Fichas de Trabajo, Listas de Cotejo / Rúbricas,
+ * Lecturas de Análisis y Solucionarios Docentes.
+ */
+export function buildEditorialPdf(
+  pdf: jsPDF,
+  rawContent: string,
+  meta: EditorialMeta,
+  docTitle: string | undefined,
+  kind: EditorialDocKind
+): void {
+  if (kind === 'EXAMEN') {
+    buildStudentExamPdf(pdf, rawContent, meta, docTitle)
+    return
+  }
+
+  const cleaned = cleanEditorialMarkdown(rawContent)
+  const lines = cleaned.split('\n')
+
+  const marginTop = DESIGN_TOKENS.page.marginTopCm * 10
+  const marginBottom = DESIGN_TOKENS.page.marginBottomCm * 10
+  const marginLeft = DESIGN_TOKENS.page.marginLeftCm * 10
+  const marginRight = DESIGN_TOKENS.page.marginRightCm * 10
+  const pageWidth = 210
+  const pageHeight = 297
+  const usableW = pageWidth - marginLeft - marginRight
+  const maxBodyY = pageHeight - marginBottom
+  const lh = lineHeightMm(11, 1.5)
+
+  let y = marginTop
+  const ensureSpace = (neededMm: number) => {
+    if (y + neededMm > maxBodyY) {
+      pdf.addPage()
+      y = marginTop
+    }
+  }
+
+  const rawTitle = docTitle || meta.title
+  const isGeneric =
+    !rawTitle ||
+    /^(?:documento[_\s]+pedag[oó]gico(?:[_\s]+cneb)?|planificaci[oó]n\s+curricular)(?:[_\s]+\d+)?$/i.test(rawTitle.trim())
+  const hMatch = cleaned.match(/^\s*#{1,3}\s+([^\n]{3,90})/m)
+  const effectiveTitle = !isGeneric ? cleanPdfText(rawTitle!) : hMatch ? cleanPdfText(hMatch[1]) : docKindLabel(kind)
+
+  // Título centrado
+  pdf.setFont('helvetica', 'bold')
+  pdf.setFontSize(16)
+  pdf.setTextColor(...C_NAVY)
+  const titleLines = pdf.splitTextToSize(effectiveTitle.toUpperCase(), usableW)
+  pdf.text(titleLines, marginLeft + usableW / 2, y + 4, { align: 'center' })
+  y += titleLines.length * lineHeightMm(16, 1.15) + 1.5
+
+  const subtitle = [meta.area, meta.gradeSection || meta.grade].filter(Boolean).map((v) => cleanPdfText(v!)).join(' · ')
+  if (subtitle) {
+    pdf.setFont('helvetica', 'italic')
+    pdf.setFontSize(11)
+    pdf.setTextColor(...C_GRAY_MED)
+    pdf.text(subtitle, marginLeft + usableW / 2, y + 3, { align: 'center' })
+    y += lineHeightMm(11, 1.15) + 3
+  }
+
+  // Caja de estudiante en Fichas de Trabajo
+  if (kind === 'FICHA_TRABAJO') {
+    const col1W = usableW * 0.68
+    const col2W = usableW - col1W
+    const rowH = 8.5
+    ensureSpace(rowH * 2 + 5)
+    pdf.setDrawColor(...C_BORDER)
+    pdf.setLineWidth(0.25)
+    pdf.rect(marginLeft, y, col1W, rowH, 'S')
+    pdf.rect(marginLeft + col1W, y, col2W, rowH, 'S')
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(10)
+    pdf.setTextColor(...C_NAVY)
+    pdf.text('Apellidos y nombres:', marginLeft + 2.5, y + 5.6)
+    pdf.text('Fecha:', marginLeft + col1W + 2.5, y + 5.6)
+    pdf.setFont('helvetica', 'normal')
+    pdf.setTextColor(...C_BLACK)
+    pdf.text(cleanPdfText(meta.date || '   /   / 2026'), marginLeft + col1W + 15.5, y + 5.6)
+    y += rowH
+    pdf.setDrawColor(...C_BORDER)
+    pdf.rect(marginLeft, y, usableW, rowH, 'S')
+    pdf.setFont('helvetica', 'bold')
+    pdf.setTextColor(...C_NAVY)
+    pdf.text('Grado y sección:', marginLeft + 2.5, y + 5.6)
+    if (meta.gradeSection || meta.grade) {
+      pdf.setFont('helvetica', 'normal')
+      pdf.setTextColor(...C_BLACK)
+      pdf.text(cleanPdfText(meta.gradeSection || meta.grade || ''), marginLeft + 34, y + 5.6)
+    }
+    y += rowH + 5
+  }
+
+  const drawTable = (headers: string[], rows: string[][]) => {
+    if (headers.length === 0) return
+    const colW = usableW / headers.length
+    const tLh = lineHeightMm(10, 1.25)
+    ensureSpace(14 + Math.min(rows.length, 2) * 8)
+
+    pdf.setFillColor(...C_NAVY)
+    pdf.setDrawColor(...C_BORDER)
+    pdf.setLineWidth(0.25)
+    const hdrWrapped = headers.map((h) => pdf.splitTextToSize(cleanPdfText(h), colW - 4))
+    const hdrH = Math.max(...hdrWrapped.map((a) => a.length)) * tLh + 4
+    headers.forEach((_, ci) => pdf.rect(marginLeft + ci * colW, y, colW, hdrH, 'FD'))
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(10)
+    pdf.setTextColor(...C_WHITE)
+    hdrWrapped.forEach((arr, ci) => pdf.text(arr, marginLeft + ci * colW + 2, y + 4.8))
+    y += hdrH
+
+    pdf.setFont('helvetica', 'normal')
+    pdf.setTextColor(...C_BLACK)
+    for (const row of rows) {
+      const cells = headers.map((_, ci) => pdf.splitTextToSize(cleanPdfText(row[ci] || ''), colW - 4))
+      const rH = Math.max(...cells.map((a) => a.length)) * tLh + 4
+      ensureSpace(rH + 2)
+      headers.forEach((_, ci) => {
+        pdf.setDrawColor(...C_BORDER)
+        pdf.rect(marginLeft + ci * colW, y, colW, rH, 'S')
+      })
+      cells.forEach((arr, ci) => {
+        const rawCell = (row[ci] || '').trim()
+        if (rawCell === DESIGN_TOKENS.symbols.checkbox || rawCell === '[ ]') {
+          pdf.setDrawColor(...C_NAVY)
+          pdf.rect(marginLeft + ci * colW + colW / 2 - 1.6, y + rH / 2 - 1.6, 3.2, 3.2, 'S')
+        } else {
+          pdf.text(arr, marginLeft + ci * colW + 2, y + 4.8)
+        }
+      })
+      y += rH
+    }
+    y += 4
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim()
+    if (!trimmed) continue
+    const plain = stripMarkdownArtifacts(trimmed)
+    if (!plain) continue
+
+    if (i < 4 && cleanPdfText(plain).toUpperCase() === effectiveTitle.toUpperCase()) continue
+
+    // Tablas Markdown
+    if (trimmed.startsWith('|')) {
+      const rawRows: string[][] = []
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        const t = lines[i].trim()
+        if (!/^\|[\s\-:|]+\|$/.test(t)) {
+          rawRows.push(t.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim()))
+        }
+        i++
+      }
+      i--
+      if (rawRows.length > 0) drawTable(rawRows[0], rawRows.slice(1))
+      continue
+    }
+
+    // Encabezados de sección
+    if (/^#{1,6}\s+/.test(trimmed) || /^[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ]/.test(plain)) {
+      ensureSpace(14)
+      y += 3
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(12)
+      pdf.setTextColor(...C_NAVY)
+      pdf.text(cleanPdfText(plain), marginLeft, y + 4)
+      pdf.setDrawColor(...C_NAVY)
+      pdf.setLineWidth(0.35)
+      pdf.line(marginLeft, y + 6, marginLeft + usableW, y + 6)
+      y += 10
+      continue
+    }
+
+    // Viñetas o ítems numerados
+    const isNumbered = /^\d{1,2}[.)]\s+/.test(plain)
+    pdf.setFont('helvetica', isNumbered ? 'bold' : 'normal')
+    pdf.setFontSize(11)
+    pdf.setTextColor(...C_BLACK)
+    const pLines = pdf.splitTextToSize(cleanPdfText(plain), usableW)
+    ensureSpace(pLines.length * lh + 2)
+    pdf.text(pLines, marginLeft, y + 4)
+    y += pLines.length * lh + 2
+  }
+
+  // Firma en Lista de Cotejo
+  if (kind === 'LISTA_COTEJO') {
+    ensureSpace(22)
+    y += 12
+    const sigW = 60
+    const sigX = marginLeft + (usableW - sigW) / 2
+    pdf.setDrawColor(...C_BLACK)
+    pdf.setLineWidth(0.3)
+    pdf.line(sigX, y, sigX + sigW, y)
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(10)
+    pdf.setTextColor(...C_BLACK)
+    const teacher =
+      meta.teacherName && !isGenericOrMissing(meta.teacherName) ? cleanPdfText(meta.teacherName) : 'Firma del docente'
+    pdf.text(teacher, marginLeft + usableW / 2, y + 5, { align: 'center' })
+  }
+
+  // Encabezado y pie en todas las páginas
+  const totalPages = pdf.getNumberOfPages()
+  const schoolHeader = isGenericOrMissing(meta.schoolName, ['institución educativa', 'i.e.', 'colegio'])
+    ? 'I.E.'
+    : cleanPdfText(meta.schoolName!).toUpperCase()
+  const rightHeader = [meta.area, meta.gradeSection || meta.grade, meta.year || '2026']
+    .filter((v) => v && !isGenericOrMissing(v))
+    .map((v) => cleanPdfText(v!))
+    .join(' · ')
+
+  for (let p = 1; p <= totalPages; p++) {
+    pdf.setPage(p)
+    if (p > 1 || schoolHeader !== 'I.E.') {
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(9)
+      pdf.setTextColor(...C_GRAY_MED)
+      pdf.text(schoolHeader, marginLeft, 12)
+      pdf.setFont('helvetica', 'normal')
+      pdf.text(rightHeader, marginLeft + usableW, 12, { align: 'right' })
+      pdf.setDrawColor(...C_BORDER)
+      pdf.setLineWidth(0.25)
+      pdf.line(marginLeft, 14, marginLeft + usableW, 14)
+    }
+    pdf.setDrawColor(...C_BORDER)
+    pdf.setLineWidth(0.25)
+    pdf.line(marginLeft, pageHeight - 15, marginLeft + usableW, pageHeight - 15)
+    pdf.setFont('helvetica', 'normal')
+    pdf.setFontSize(9)
+    pdf.setTextColor(...C_GRAY_MED)
+    pdf.text(`${docKindLabel(kind)} · ${meta.year || '2026'}`, marginLeft, pageHeight - 10)
     pdf.text(`Página ${p} de ${totalPages}`, marginLeft + usableW, pageHeight - 10, { align: 'right' })
   }
 }

@@ -28,6 +28,7 @@ import { api, resolveAssetUrl, ApiError } from '@/lib/api'
 import { formatDate, formatTime } from '@/lib/utils'
 import {
   downloadWordDoc,
+  downloadTeacherSolutionDocx,
   downloadPdfDoc,
   generatePdfDocBlob,
   printDocument,
@@ -4818,13 +4819,17 @@ function ChatMessage({
     }
   }
 
-  const handleDocExport = async (format: 'word' | 'pdf', docTitle: string, docContent: string) => {
+  const handleDocExport = async (format: 'word' | 'pdf' | 'solution', docTitle: string, docContent: string) => {
     try {
       const exportOpts = { areaOverride: activeSkill.name }
       if (format === 'word') {
         setIsExportingWord(true)
         await downloadWordDoc(docTitle, docContent, docTitle, exportOpts)
         toast.success(`Archivo Word "${docTitle}.docx" descargado.`)
+      } else if (format === 'solution') {
+        setIsExportingWord(true)
+        await downloadTeacherSolutionDocx(docTitle, docContent, docTitle, exportOpts)
+        toast.success(`Solucionario Docente "${docTitle}_Solucionario.docx" descargado.`)
       } else {
         setIsExportingPdf(true)
         await downloadPdfDoc(docTitle, docContent, docTitle, exportOpts)
@@ -5067,6 +5072,20 @@ function ChatMessage({
                         {isExportingPdf ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
                         <span>PDF</span>
                       </button>
+
+                      {/* Botón Docente: Solucionario y Matriz aparte (solo cuando el documento incluye clave/matriz) */}
+                      {/(?:SOLUCIONARIO|CLAVE\s+DE\s+RESPUESTAS|MATRIZ\s+DE\s+ESPECIFICACIONES)/i.test(activeDoc.content) && (
+                        <button
+                          disabled={isExportingWord}
+                          onClick={() => handleDocExport('solution', activeDoc.title, activeDoc.content)}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-indigo-700 active:scale-95 transition-all cursor-pointer whitespace-nowrap disabled:opacity-75 disabled:cursor-not-allowed shadow-2xs"
+                          title="Descargar Solucionario, Clave y Matriz de Especificaciones aparte (Uso Docente)"
+                        >
+                          <FileDown size={13} />
+                          <span className="hidden md:inline">Solucionario</span>
+                          <span className="md:hidden">Clave</span>
+                        </button>
+                      )}
 
                       {/* WhatsApp */}
                       <button

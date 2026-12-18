@@ -43,6 +43,7 @@ import {
   DOCX_STYLE_IDS,
 } from './designTokens'
 import {
+  buildEditorialDocx,
   buildStudentExamDocx,
   buildTeacherSolutionDocx,
   cleanEditorialMarkdown,
@@ -51,7 +52,7 @@ import {
   EditorialMeta,
   EmbeddedFigureAsset,
 } from './docxTemplates'
-import { buildStudentExamPdf } from './pdfTemplates'
+import { buildEditorialPdf, buildStudentExamPdf } from './pdfTemplates'
 
 export interface DocFormatOptions {
   fontFamilyCss?: string
@@ -4598,32 +4599,37 @@ export async function downloadWordDoc(
   const fmt = { ...DEFAULT_LEGAL_FORMAT, ...options } as Required<DocFormatOptions>
   const editorialKind = detectEditorialDocKind(content, title)
 
-  // 0. Exámenes: archivo propio del estudiante (sin clave ni matriz de especificaciones)
-  if (editorialKind === 'EXAMEN') {
+  // 0. Motor Editorial Unificado para TODOS los documentos pedagógicos (Examen, Sesión, Ficha, Lista de Cotejo, Lectura, Solucionario)
+  if (editorialKind === 'EXAMEN' || !isPracticeDoc(content, title)) {
     const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
     const letterhead = getSavedLetterhead()
     const schoolName = letterhead?.firmName || eduMeta.schoolName || ''
     const teacherName = letterhead?.attorneyName || eduMeta.teacherName || ''
     const figures = await extractExamFigureAssets(content)
+    const metaPayload: EditorialMeta = {
+      title: title || filename || docKindLabel(editorialKind),
+      schoolName,
+      teacherName,
+      area: eduMeta.area,
+      grade: eduMeta.grade,
+      gradeSection: eduMeta.gradeSection,
+      year: eduMeta.year,
+    }
 
-    const examDoc = buildStudentExamDocx(
-      content,
-      {
-        title: title || filename || 'Evaluación Escrita',
-        schoolName,
-        teacherName,
-        area: eduMeta.area,
-        grade: eduMeta.grade,
-        year: eduMeta.year,
-      },
-      title || filename,
-      figures
-    )
-    const blob = await Packer.toBlob(examDoc)
+    const editorialDoc =
+      editorialKind === 'EXAMEN'
+        ? buildStudentExamDocx(content, metaPayload, title || filename, figures)
+        : buildEditorialDocx(content, metaPayload, title || filename, editorialKind, figures)
+
+    const blob = await Packer.toBlob(editorialDoc)
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = buildSafeDownloadFilename(filename || title, 'docx', 'Examen_Estudiante')
+    a.download = buildSafeDownloadFilename(
+      filename || title,
+      'docx',
+      editorialKind === 'EXAMEN' ? 'Examen_Estudiante' : 'Documento_Pedagogico'
+    )
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
@@ -6184,33 +6190,33 @@ async function buildPdfDocInstance(
   const downloadFilename = buildSafeDownloadFilename(filename || title, 'pdf', 'Documento_Pedagogico')
   const editorialKind = detectEditorialDocKind(content, title)
 
-  // 0. Exámenes: formato editorial 1:1 idéntico al Word (sin clave ni matriz de especificaciones)
-  if (editorialKind === 'EXAMEN') {
+  // 0. Motor Editorial Unificado PDF 1:1 para TODOS los documentos pedagógicos
+  if (editorialKind === 'EXAMEN' || !isPracticeDoc(content, title)) {
     const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
     const letterhead = getSavedLetterhead()
     const schoolName = letterhead?.firmName || eduMeta.schoolName || ''
     const teacherName = letterhead?.attorneyName || eduMeta.teacherName || ''
     const figures = await extractExamFigureAssets(content)
+    const metaPayload: EditorialMeta = {
+      title: title || filename || docKindLabel(editorialKind),
+      schoolName,
+      teacherName,
+      area: eduMeta.area,
+      grade: eduMeta.grade,
+      gradeSection: eduMeta.gradeSection,
+      year: eduMeta.year,
+    }
 
     const pdf = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
       format: 'a4',
     })
-    buildStudentExamPdf(
-      pdf,
-      content,
-      {
-        title: title || filename || 'Evaluación Escrita',
-        schoolName,
-        teacherName,
-        area: eduMeta.area,
-        grade: eduMeta.grade,
-        year: eduMeta.year,
-      },
-      title || filename,
-      figures
-    )
+    if (editorialKind === 'EXAMEN') {
+      buildStudentExamPdf(pdf, content, metaPayload, title || filename, figures)
+    } else {
+      buildEditorialPdf(pdf, content, metaPayload, title || filename, editorialKind)
+    }
     return { pdf, downloadFilename }
   }
 

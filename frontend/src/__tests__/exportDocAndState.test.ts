@@ -321,7 +321,8 @@ b) Agua salada
         if (b.kind === 'mc' || b.kind === 'tf' || b.kind === 'open') qNums.push(b.num)
         if (b.kind === 'matching') {
           expect(b.rows).toHaveLength(2) // Sin fila vacía "3."
-          expect(b.rows[0].right).not.toMatch(/^a\)/)
+          expect(b.rows[0].left).toBe('Cochinilla')
+          expect(b.rows[0].right).toBe('Consumidor primario')
         }
         if (b.kind === 'open') {
           expect(b.lineCount).toBeGreaterThanOrEqual(3)

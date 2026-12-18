@@ -337,9 +337,9 @@ export function buildStudentExamPdf(
           y += cLines.length * lhQ + 2.5
 
           blk.rows.forEach((r, idx) => {
-            const leftLabel = `${idx + 1}. ${cleanPdfText(r.left)}`
             const letter = String.fromCharCode(97 + idx)
-            const rightText = `(     )  ${letter}) ${cleanPdfText(r.right)}`
+            const leftLabel = `${letter}) ${cleanPdfText(r.left)}`
+            const rightText = `(     )  ${cleanPdfText(r.right)}`
 
             pdf.setFont('helvetica', 'bold')
             pdf.setFontSize(11)
@@ -399,6 +399,26 @@ export function buildStudentExamPdf(
           )
           pdf.text(capLines, marginLeft + usableW / 2, y + 3, { align: 'center' })
           y += capLines.length * lineHeightMm(9, 1.2) + 5
+          break
+        }
+
+        case 'imageSlot': {
+          const boxH = 44
+          ensureSpace(boxH + 6)
+          pdf.setFillColor(...C_GRAY_LIGHT)
+          pdf.setDrawColor(...C_BORDER)
+          pdf.setLineWidth(0.35)
+          pdf.setLineDashPattern([2, 2], 0)
+          pdf.rect(marginLeft, y, usableW, boxH, 'FD')
+          pdf.setLineDashPattern([], 0)
+
+          pdf.setFont('helvetica', 'italic')
+          pdf.setFontSize(10)
+          pdf.setTextColor(...C_GRAY_MED)
+          const slotLines = pdf.splitTextToSize(cleanPdfText(`[ ${blk.label} ]`), usableW - 12)
+          const textBlockH = slotLines.length * lineHeightMm(10, 1.3)
+          pdf.text(slotLines, marginLeft + usableW / 2, y + (boxH - textBlockH) / 2 + 3.5, { align: 'center' })
+          y += boxH + 5
           break
         }
 

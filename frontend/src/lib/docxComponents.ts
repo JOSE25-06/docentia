@@ -679,12 +679,11 @@ export function matchingTable(
   const colRightW = page.usableWidthDxa - indentW - colLeftW
 
   const borderlessRows: TableRow[] = rows.map((r, idx) => {
-    const leftRaw = (r[0] || '').trim()
-    const rightRaw = (r[1] || '').trim()
-    const leftLabel = /^\d+[.)]\s+/.test(leftRaw) ? leftRaw : `${idx + 1}. ${leftRaw}`
+    const leftClean = (r[0] || '').replace(/^(?:\d+[.)]\s*|[a-zA-Z][.)]\s*)+/, '').trim()
+    const rightClean = (r[1] || '').replace(/^(?:\d+[.)]\s*|[a-zA-Z][.)]\s*)+/, '').trim()
     const letter = String.fromCharCode(97 + idx)
-    const rightWithLetter = /^[a-zA-Z][.)]\s+/.test(rightRaw) ? rightRaw : `${letter}) ${rightRaw}`
-    const rightText = addAnswerColumn ? `(     )  ${rightWithLetter}` : rightWithLetter
+    const leftLabel = `${letter}) ${leftClean}`
+    const rightText = addAnswerColumn ? `(     )  ${rightClean}` : rightClean
 
     return new TableRow({
       cantSplit: true,
@@ -739,6 +738,58 @@ export function matchingTable(
       children: [],
     }),
   ]
+}
+
+export function imagePlaceholderBox(label: string): Table {
+  const { page, colors, borders, fonts, sizesHalfPt, indents } = DESIGN_TOKENS
+  const totalW = page.usableWidthDxa
+  const dashedBorder = { style: BorderStyle.DASHED, size: borders.boxSize, color: colors.border }
+
+  return new Table({
+    width: { size: totalW, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    columnWidths: [totalW],
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        height: { value: convertMillimetersToTwip(48), rule: 'atLeast' as any },
+        children: [
+          new TableCell({
+            width: { size: totalW, type: WidthType.DXA },
+            verticalAlign: VerticalAlignTable.CENTER,
+            shading: { fill: colors.grayLight, type: ShadingType.CLEAR },
+            margins: {
+              top: indents.cellPaddingTwips * 2,
+              bottom: indents.cellPaddingTwips * 2,
+              left: indents.cellPaddingTwips * 2,
+              right: indents.cellPaddingTwips * 2,
+            },
+            borders: {
+              top: dashedBorder,
+              bottom: dashedBorder,
+              left: dashedBorder,
+              right: dashedBorder,
+            },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 80, after: 80 },
+                children: [
+                  new TextRun({
+                    text: `[ ${cleanInlineText(label)} ]`,
+                    font: fonts.primary,
+                    size: sizesHalfPt.instructions,
+                    italics: true,
+                    color: colors.grayMedium,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    ],
+  })
 }
 
 export function figure(

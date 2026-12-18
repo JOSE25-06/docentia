@@ -8,6 +8,7 @@ export type ExamBlockIR =
   | { kind: 'matching'; num?: number; consigna: string; rows: Array<{ left: string; right: string }>; pointsLabel?: string }
   | { kind: 'open'; num: number; statement: string; lineCount: number; pointsLabel?: string }
   | { kind: 'figure'; figNumber: number; title: string; source: string; asset: EmbeddedFigureAsset }
+  | { kind: 'imageSlot'; label: string }
   | { kind: 'table'; headers: string[]; rows: string[][] }
   | { kind: 'paragraph'; text: string }
 
@@ -122,17 +123,25 @@ export function parseExamToIR(
 
   const attachFigureIfRequested = (text: string) => {
     if (
-      figCursor < figures.length &&
-      /observa\s+(?:el\s+siguiente|la\s+siguiente|el\s+gr[aá]fico|la\s+red\s*tr[oó]fica|la\s+figura|el\s+esquema)/i.test(text)
+      /observa\s+(?:el\s+siguiente|la\s+siguiente|el\s+gr[aá]fico|la\s+red\s*tr[oó]fica|la\s+imagen|la\s+figura|el\s+esquema)/i.test(
+        text
+      )
     ) {
-      const asset = figures[figCursor++]
-      currentSection.blocks.push({
-        kind: 'figure',
-        figNumber: figCursor,
-        title: asset.title,
-        source: asset.source,
-        asset,
-      })
+      if (figCursor < figures.length) {
+        const asset = figures[figCursor++]
+        currentSection.blocks.push({
+          kind: 'figure',
+          figNumber: figCursor,
+          title: asset.title,
+          source: asset.source,
+          asset,
+        })
+      } else {
+        currentSection.blocks.push({
+          kind: 'imageSlot',
+          label: `Espacio para que el docente inserte la imagen correspondiente (${stripMarkdownArtifacts(text).replace(/:$/, '')})`,
+        })
+      }
     }
   }
 
@@ -146,9 +155,10 @@ export function parseExamToIR(
     const plain = stripMarkdownArtifacts(trimmed)
     if (!plain) continue
 
-    // Saltar encabezados repetidos de estudiante al inicio
+    // Saltar encabezados repetidos de estudiante antes de iniciar la primera sección
+    const beforeFirstSection = sections.length === 0 && currentSection.blocks.length === 0
     if (
-      i < 16 &&
+      beforeFirstSection &&
       (/^(?:EXAMEN|EVALUACI[ÓO]N|FICHA\s+DE\s+TRABAJO|DATOS\s+DEL\s+ESTUDIANTE)\b/i.test(plain) ||
         /^(?:Apellidos\s+y\s+Nombres|Nombre(?:\s+y\s+Apellidos?)?|Estudiante|Alumno(?:\/a)?|Grado(?:\s*\/\s*|\s+y\s+)Secci[oó]n|Fecha|Nota)\s*:/i.test(plain))
     ) {
@@ -241,8 +251,8 @@ export function parseExamToIR(
             const validRows = rows
               .filter((r) => (r[0] || '').trim().length > 0 && (r[1] || '').trim().length > 0)
               .map((r) => ({
-                left: r[0].replace(/^\d+[.)]\s*/, '').trim(),
-                right: r[1].replace(/^[a-zA-Z][.)]\s*/, '').trim(),
+                left: r[0].replace(/^(?:\d+[.)]\s*|[a-zA-Z][.)]\s*)+/, '').trim(),
+                right: r[1].replace(/^(?:\d+[.)]\s*|[a-zA-Z][.)]\s*)+/, '').trim(),
               }))
             if (validRows.length > 0) {
               currentSection.blocks.push({
@@ -318,8 +328,8 @@ export function parseExamToIR(
           collectedRows = tbl.rows
             .filter((r) => (r[0] || '').trim().length > 0 && (r[1] || '').trim().length > 0)
             .map((r) => ({
-              left: r[0].replace(/^\d+[.)]\s*/, '').trim(),
-              right: r[1].replace(/^[a-zA-Z][.)]\s*/, '').trim(),
+              left: r[0].replace(/^(?:\d+[.)]\s*|[a-zA-Z][.)]\s*)+/, '').trim(),
+              right: r[1].replace(/^(?:\d+[.)]\s*|[a-zA-Z][.)]\s*)+/, '').trim(),
             }))
           j = tbl.endIdx + 1
           break

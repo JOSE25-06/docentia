@@ -18,6 +18,7 @@ import {
   figure,
   footer,
   header,
+  imagePlaceholderBox,
   instructionsBox,
   matchingTable,
   mcQuestion,
@@ -720,6 +721,10 @@ export function buildStudentExamDocx(
               blk.source
             )
           )
+          break
+        case 'imageSlot':
+          children.push(imagePlaceholderBox(blk.label))
+          children.push(new Paragraph({ style: DOCX_STYLE_IDS.bodyText, spacing: { before: 0, after: 120 }, children: [] }))
           break
         case 'table':
           children.push(dataTable(blk.headers, blk.rows))

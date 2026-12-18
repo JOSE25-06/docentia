@@ -4602,32 +4602,7 @@ async function extractExamFigureAssets(content: string): Promise<EmbeddedFigureA
     }
   }
 
-  // Si no había <svg> inline, sintetizar solo si hay contexto explícito de gráfico/diagrama (evita falsos positivos)
-  if (assets.length === 0) {
-    const diagramCtxMatch = content.match(
-      /(?:^|\n)[^\n]*(?:observa\s+(?:el\s+siguiente|la\s+siguiente|el\s+gr[aá]fico|la\s+red\s*tr[oó]fica|la\s+figura|el\s+esquema)|red\s*tr[oó]fica|cadena\s*alimentaria|fotos[ií]ntesis|plano\s*cartesiano|tri[aá]ngulo\s+rect[aá]ngulo)[^\n]*/i
-    )
-    if (diagramCtxMatch) {
-      const ctxLine = diagramCtxMatch[0]
-      const synth = synthesizeDiagramSvg(ctxLine, content.slice(0, 1200))
-      if (synth) {
-        const pngRes = await svgToHighResPngBuffer(synth, 1200, 680)
-        if (pngRes) {
-          const isTrophic = /(?:red\s*tr[oó]fica|cadena\s*alimentaria|ecosistema|fitoplancton|anchoveta)/i.test(ctxLine)
-          assets.push({
-            bytes: pngRes.buffer,
-            dataUrl: pngRes.dataUrl,
-            type: 'png',
-            widthPx: 1200,
-            heightPx: 680,
-            title: isTrophic ? 'Red trófica del ecosistema marino peruano' : 'Esquema gráfico de la pregunta',
-            source: 'Elaboración propia con fines pedagógicos (CNEB).',
-          })
-        }
-      }
-    }
-  }
-
+  // Solo incrustar diagramas explícitos (<svg>...</svg>); si no hay imagen, el motor documental coloca un recuadro limpio para que el docente inserte su imagen.
   return assets
 }
 

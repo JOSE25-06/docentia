@@ -54,14 +54,15 @@ describe('Professional Document Generation & Exam Architecture', () => {
   describe('buildOfficialExamDirective & Curricular Directives', () => {
     it('includes all mandatory professional exam elements', () => {
       const directive = buildOfficialExamDirective();
-      expect(directive).toContain('Apellidos y Nombres del Estudiante');
-      expect(directive).toContain('Nivel de Logro / Nota');
-      expect(directive).toContain('Competencia CNEB Evaluada');
-      expect(directive).toContain('Capacidades Articuladas');
-      expect(directive).toContain('INDICACIONES GENERALES');
-      expect(directive).toContain('NUMERACIÓN ÚNICA Y CONTINUA');
+      expect(directive).toContain('EXACTAMENTE 20 PUNTOS');
+      expect(directive).toContain('OPCIÓN MÚLTIPLE');
+      expect(directive).toContain('VERDADERO O FALSO');
+      expect(directive).toContain('RELACIONA');
+      expect(directive).toContain('SITUACIÓN REAL DEL PERÚ');
+      expect(directive).toContain('MATRIZ DE ESPECIFICACIONES');
       expect(directive).toContain('CLAVE DE RESPUESTAS');
-      expect(directive).toContain('R.V.M. N° 094-2020-MINEDU');
+      expect(directive).toContain('R.V.M. N.° 094-2020-MINEDU');
+      expect(directive).toContain('Nota para el docente: Insertar aquí imagen');
       expect(directive).toContain('```document');
     });
 

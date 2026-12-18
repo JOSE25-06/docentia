@@ -110,6 +110,7 @@ export function titleBlock(title: string, subtitle?: string): Paragraph[] {
   const paragraphs: Paragraph[] = [
     new Paragraph({
       style: DOCX_STYLE_IDS.title,
+      alignment: AlignmentType.CENTER,
       children: [
         new TextRun({
           text: cleanInlineText(title).toUpperCase(),
@@ -125,12 +126,13 @@ export function titleBlock(title: string, subtitle?: string): Paragraph[] {
     paragraphs.push(
       new Paragraph({
         style: DOCX_STYLE_IDS.heading2,
+        alignment: AlignmentType.CENTER,
         children: [
           new TextRun({
             text: cleanInlineText(subtitle),
             font: fonts.primary,
             size: sizesHalfPt.subtitle,
-            bold: true,
+            italics: true,
             color: colors.grayMedium,
           }),
         ],

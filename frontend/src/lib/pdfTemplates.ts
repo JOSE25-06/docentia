@@ -81,19 +81,19 @@ export function buildStudentExamPdf(
     pdf.rect(x, baselineY - 3.0, 3.2, 3.2, 'S')
   }
 
-  // 1. Título y subtítulo desde la IR única
+  // 1. Título y subtítulo centrados (estándar escolar peruano) desde la IR única
   pdf.setFont('helvetica', 'bold')
   pdf.setFontSize(16)
   pdf.setTextColor(...C_NAVY)
   const titleLines = pdf.splitTextToSize(cleanPdfText(ir.title).toUpperCase(), usableW)
-  pdf.text(titleLines, marginLeft, y + 4)
+  pdf.text(titleLines, marginLeft + usableW / 2, y + 4, { align: 'center' })
   y += titleLines.length * lineHeightMm(16, 1.15) + 1.5
 
   if (ir.subtitle) {
-    pdf.setFont('helvetica', 'bold')
+    pdf.setFont('helvetica', 'italic')
     pdf.setFontSize(11)
     pdf.setTextColor(...C_GRAY_MED)
-    pdf.text(cleanPdfText(ir.subtitle), marginLeft, y + 3)
+    pdf.text(cleanPdfText(ir.subtitle), marginLeft + usableW / 2, y + 3, { align: 'center' })
     y += lineHeightMm(11, 1.15) + 2
   }
 
@@ -469,6 +469,20 @@ export function buildStudentExamPdf(
         }
       }
     }
+  }
+
+  if (ir.questionCount > 0) {
+    ensureSpace(12)
+    y += 4
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(10)
+    pdf.setTextColor(...C_NAVY)
+    pdf.text(
+      `Revisa que hayas respondido las ${ir.questionCount} preguntas. ¡Éxitos!`,
+      marginLeft + usableW / 2,
+      y + 4,
+      { align: 'center' }
+    )
   }
 
   // 5. Encabezado y pie de página en todas las páginas

@@ -743,6 +743,25 @@ export function buildStudentExamDocx(
     }
   }
 
+  if (ir.questionCount > 0) {
+    children.push(
+      new Paragraph({
+        style: DOCX_STYLE_IDS.bodyText,
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 200, after: 80 },
+        children: [
+          new TextRun({
+            text: `Revisa que hayas respondido las ${ir.questionCount} preguntas. ¡Éxitos!`,
+            font: DESIGN_TOKENS.fonts.primary,
+            size: DESIGN_TOKENS.sizesHalfPt.instructions,
+            bold: true,
+            color: DESIGN_TOKENS.colors.navy,
+          }),
+        ],
+      })
+    )
+  }
+
   return buildDocxDocument(children, 'EXAMEN', ir.meta, ir.title)
 }
 

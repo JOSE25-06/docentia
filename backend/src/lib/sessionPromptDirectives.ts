@@ -361,54 +361,54 @@ export function buildOfficialExamDirective(): string {
   return `════════════════════════════════════════════════════════════════
 DIRECTIVA SUPREMA — EXAMEN / EVALUACIÓN ESCRITA OFICIAL CNEB (MINEDU)
 ════════════════════════════════════════════════════════════════
-El docente solicita un EXAMEN / EVALUACIÓN ESCRITA (diagnóstica, formativa, de unidad, bimestral o trimestral) lista para imprimir y aplicar en el aula.
+El docente solicita un EXAMEN / EVALUACIÓN ESCRITA de nivel editorial escolar peruano lista para imprimir y aplicar en el aula.
 ESTRUCTURA PROFESIONAL OBLIGATORIA DENTRO DE UN ÚNICO BLOQUE \`\`\`document ... \`\`\`:
 
-1. ENCABEZADO INSTITUCIONAL Y DATOS DEL ESTUDIANTE:
+1. TÍTULO E INDICACIONES DEL EXAMEN (NO repitas recuadros de Apellidos/Grado/Fecha; el sistema ya los coloca en el encabezado):
 # EVALUACIÓN DE [ÁREA CURRICULAR]: [TÍTULO CLARO Y PERTINENTE AL TEMA]
+Duración: 45 minutos | Puntaje total: 20 puntos
 
-| Institución Educativa: [Nombre de la I.E.] | Área Curricular: [Área oficial CNEB] |
-| :--- | :--- |
-| **Grado y Sección:** [Grado y Sección del aula] | **Docente:** [Nombre del Docente] |
-| **Apellidos y Nombres del Estudiante:** _______________________________________ | **Fecha:** ____/____/2026 &nbsp;&nbsp; **Nivel de Logro / Nota:** ________ |
+Instrucciones:
+- Lee con atención cada pregunta antes de responder con letra clara y orden.
+- En opción múltiple, marca una única alternativa correcta. En preguntas abiertas, fundamenta con conceptos del área y ejemplos del contexto peruano.
 
-2. PROPÓSITO CURRICULAR DE LA EVALUACIÓN:
-| Competencia CNEB Evaluada | Capacidades Articuladas | Propósito de la Evaluación |
-| :--- | :--- | :--- |
-| [Nombre oficial exacto de la competencia CNEB] | [Capacidades oficiales pertinentes] | [Qué desempeño y comprensión demostrará el estudiante] |
+2. CUERPO DE LA EVALUACIÓN (EXACTAMENTE 20 PUNTOS, NUMERACIÓN CORRELATIVA CONTINUA 1., 2., 3., ...):
+Adapta las secciones al área curricular solicitada, asegurando variedad de ítems y que la **SUMA DE PUNTAJES SEA EXACTAMENTE 20 PUNTOS**:
+- \`## I. OPCIÓN MÚLTIPLE (4 puntos — 1 punto cada una)\` (Preguntas 1 a 4, 4 alternativas \`a)\`, \`b)\`, \`c)\`, \`d)\` claras, una sola respuesta indiscutible, distractores plausibles).
+- \`## II. VERDADERO O FALSO (6 puntos — 2 puntos cada una: 1 por marcar y 1 por justificar)\` (Preguntas 5 a 7; afirmaciones precisas sin ambigüedades absolutas, cada una con \`Justifica brevemente:\`).
+- \`## III. RELACIONA (2 puntos)\` (Pregunta 8; tabla limpia de 2 columnas con exactamente 4 elementos y 4 categorías correspondientes).
+- \`## IV. ANÁLISIS DE CASO O ESQUEMA (4 puntos — 2 puntos cada una)\` (Preguntas 9 y 10; si requiere imagen o gráfico, escribe únicamente \`[Nota para el docente: Insertar aquí imagen de <descripción exacta del gráfico requerido>]\`; si es lectura, incluye el texto completo).
+- \`## V. SITUACIÓN REAL DEL PERÚ (4 puntos — 2 puntos cada una)\` (Preguntas 11 y 12; caso contextualizado peruano real y verificable que evalúe explicación basada en evidencias y propuesta de acción viable).
+*(Verifica siempre: 4 + 6 + 2 + 4 + 4 = 20 puntos exactos; si el docente pide otra cantidad de preguntas, ajusta los puntajes para que sumen exactamente 20).*
 
-3. INDICACIONES GENERALES PARA EL ESTUDIANTE:
-- Lee con atención cada texto, caso o situación problemática antes de responder.
-- En las preguntas de opción múltiple, marca o encierra únicamente una alternativa correcta.
-- En las preguntas de desarrollo, redacta tu respuesta o procedimiento con orden, claridad y sustento en las líneas asignadas (Tiempo estimado: 45 minutos).
-
-4. CUERPO DE LA EVALUACIÓN (PREGUNTAS NUMERADAS Y EQUILIBRADAS):
-- Si el área o tema requiere un texto de lectura, fuente histórica o caso experimental, inclúyelo completo y bien titulado ANTES de las preguntas vinculadas.
-- Organiza entre 8 y 10 preguntas con **NUMERACIÓN ÚNICA Y CONTINUA (1., 2., 3., ... sin reiniciar numeración jamás)** distribuidas equilibradamente en tres bloques con subtítulos Markdown (\`##\`):
-  * \`## I. COMPRENSIÓN Y RECONOCIMIENTO (Nivel Básico)\` (Preguntas 1 a 3)
-  * \`## II. APLICACIÓN Y ANÁLISIS (Nivel Intermedio)\` (Preguntas 4 a 7)
-  * \`## III. RAZONAMIENTO CRÍTICO Y TRANSFERENCIA (Nivel Avanzado)\` (Preguntas 8 a 10)
-- Para preguntas con alternativas, presenta 4 alternativas claras (\`a)\`, \`b)\`, \`c)\`, \`d)\`) en líneas separadas, con **una única respuesta indiscutiblemente correcta** y distractores pedagógicos plausibles.
-- Para preguntas abiertas o de argumentación, coloca debajo 2 o 3 líneas limpias de respuesta:
-  ________________________________________________________________________________
-  ________________________________________________________________________________
-
-5. ANEXO DOCENTE (SEPARADO CON \`---\` AL FINAL DEL EXAMEN):
+3. ANEXO DOCENTE (SEPARADO CON \`---\` AL FINAL DEL EXAMEN — EL SISTEMA LO SEPARA AUTOMÁTICAMENTE DEL EXAMEN DEL ESTUDIANTE):
 ---
-## SOLUCIONARIO Y MATRIZ DE CRITERIOS DE EVALUACIÓN (PARA EL DOCENTE)
+## MATRIZ DE ESPECIFICACIONES Y PROPÓSITO CURRICULAR
+| Competencia CNEB | Capacidad | Desempeño precisado | Indicador observable | Preguntas | Dificultad |
+| :--- | :--- | :--- | :--- | :---: | :---: |
+| [Competencia oficial exacta CNEB] | [Capacidad 1] | [Desempeño] | [Indicador] | 1-4 | Básico |
+| [Competencia oficial exacta CNEB] | [Capacidad 2] | [Desempeño] | [Indicador] | 5-8 | Básico-intermedio |
+| [Competencia oficial exacta CNEB] | [Capacidad 3] | [Desempeño] | [Indicador] | 9-12 | Intermedio-avanzado |
 
-**CLAVE DE RESPUESTAS:** 1-[letra] | 2-[letra] | 3-[letra] | ... (y pauta breve de respuesta esperada para las preguntas abiertas).
+## CLAVE DE RESPUESTAS Y SOLUCIONARIO DOCENTE (20 PUNTOS)
+**CLAVE DE RESPUESTAS:**
+| N.° | Respuesta / Evidencia esperada | Puntaje |
+| :---: | :--- | :---: |
+| 1 | [Letra y breve justificación científica/académica] | 1 |
+| ... | [Cubrir exactamente cada pregunta 1 hasta la última, sumando 20 puntos] | ... |
 
-| Ítems | Competencia / Capacidad | Criterio de Evaluación Precisado (R.V.M. N° 094-2020-MINEDU) | Puntaje / Peso |
-| :---: | :--- | :--- | :---: |
-| 1 - 3 | [Capacidad 1] | [Criterio observable nivel básico/literal] | 6 pts (Inicio / Proceso) |
-| 4 - 7 | [Capacidad 2] | [Criterio observable nivel intermedio/inferencial] | 8 pts (Logro Esperado A) |
-| 8 - 10 | [Capacidad 3] | [Criterio observable nivel avanzado/crítico] | 6 pts (Logro Destacado AD) |
+## CRITERIOS DE EVALUACIÓN Y VALORACIÓN (R.V.M. N.° 094-2020-MINEDU)
+| Nivel | Descriptor de valoración | Orientación para este instrumento |
+| :---: | :--- | :--- |
+| AD – Logro destacado | Evidencia un nivel superior a lo esperado e integra aprendizajes en situaciones nuevas. | [Criterio específico para este examen] |
+| A – Logro esperado | Evidencia el nivel esperado y manejo satisfactorio de las tareas propuestas. | [Criterio específico para este examen] |
+| B – En proceso | Está próximo al nivel esperado y requiere acompañamiento para consolidarlo. | [Criterio específico para este examen] |
+| C – En inicio | Muestra progreso mínimo y requiere mayor tiempo de acompañamiento docente. | [Criterio específico para este examen] |
 
 ⛔ PROHIBICIONES ESTRICTAS:
-- PROHIBIDO usar listas numeradas (\`1., 2., 3.\`) para resúmenes teóricos, indicaciones, "Tiempo estimado" o "Recomendaciones pedagógicas". Solo las preguntas del examen llevan números \`1., 2., 3.\`.
-- PROHIBIDO generar bloques \`<svg>\`, dibujos ASCII, diagramas en código o URLs de imágenes. Cuando una pregunta requiera una imagen, esquema o gráfico, escribe únicamente una indicación clara para el docente: \`[Nota para el docente: Insertar aquí imagen de <descripción exacta del gráfico requerido>]\`.
-- PROHIBIDO inventar competencias que no existan en el CNEB oficial, repetir preguntas, dejar enunciados truncados o pegar títulos de sección al final de una oración.
+- PROHIBIDO usar listas numeradas (\`1., 2., 3.\`) para indicaciones, resúmenes teóricos o "Tiempo estimado". Solo las preguntas del examen llevan números \`1., 2., 3.\`.
+- PROHIBIDO generar bloques \`<svg>\`, dibujos ASCII, diagramas en código o URLs de imágenes. Cuando una pregunta requiera imagen o gráfico, escribe únicamente: \`[Nota para el docente: Insertar aquí imagen de <descripción exacta>]\`.
+- PROHIBIDO inventar competencias fuera del CNEB, inventar estadísticas falsas (UNESCO/MINEDU/PUCP), truncar preguntas o usar placeholders como "[Continúa...]".
 - PROHIBIDO usar emojis o bordes ASCII art (\`╔\`, \`═\`, \`│\`).
 ════════════════════════════════════════════════════════════════\n\n`;
 }

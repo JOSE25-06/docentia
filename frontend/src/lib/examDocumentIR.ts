@@ -67,6 +67,18 @@ function parseTable(lines: string[], startIdx: number): { headers: string[]; row
   }
 }
 
+function isStudentMetadataTable(headers: string[], rows: string[][]): boolean {
+  const metaLabelRegex =
+    /^(?:apellidos(?:\s+y\s+nombres)?|nombres?|estudiante|alumno(?:\/a)?|grado(?:\s*(?:y|\/)\s*secci[oó]n)?|secci[oó]n|fecha|nota|puntaje\s*total|duraci[oó]n|tiempo|docente(?:\s+responsable)?|instituci[oó]n\s+educativa|datos\s+informativos|detalle\s+institucional|[aá]rea(?:\s+curricular)?|bimestre|trimestre)\s*:?$/i
+
+  if (headers.some((h) => /APELLIDOS\s+Y\s+NOMBRES|DATOS\s+INFORMATIVOS|DATOS\s+DEL\s+ESTUDIANTE/i.test(h))) {
+    return true
+  }
+  const allFirstCol = [headers[0] || '', ...rows.map((r) => r[0] || '')]
+  const metaHits = allFirstCol.filter((c) => metaLabelRegex.test(c.trim())).length
+  return metaHits >= 2
+}
+
 export function parseExamToIR(
   rawContent: string,
   meta: EditorialMeta,
@@ -89,7 +101,8 @@ export function parseExamToIR(
   const rawTitle = docTitle || meta.title
   const isGenericTitle =
     !rawTitle ||
-    /^(?:documento[_\s]+pedag[oó]gico(?:[_\s]+cneb)?|planificaci[oó]n\s+curricular)(?:[_\s]+\d+)?$/i.test(rawTitle.trim())
+    /^(?:documento[_\s]+pedag[oó]gico(?:[_\s]+cneb)?|planificaci[oó]n\s+curricular)(?:[_\s]+\d+)?$/i.test(rawTitle.trim()) ||
+    /MATRIZ\s+DE\s+ESPECIFICACIONES|CLAVE\s+Y\s+CRITERIOS/i.test(rawTitle)
   const headingMatch = studentContent.match(/^\s*(?:#{1,6}\s*)?((?:EXAMEN|EVALUACI[ÓO]N|PR[AÁ]CTICA|FICHA)[^\n]{3,90})/im)
   const title = !isGenericTitle
     ? stripMarkdownArtifacts(rawTitle!)
@@ -127,21 +140,10 @@ export function parseExamToIR(
         text
       )
     ) {
-      if (figCursor < figures.length) {
-        const asset = figures[figCursor++]
-        currentSection.blocks.push({
-          kind: 'figure',
-          figNumber: figCursor,
-          title: asset.title,
-          source: asset.source,
-          asset,
-        })
-      } else {
-        currentSection.blocks.push({
-          kind: 'imageSlot',
-          label: `Espacio para que el docente inserte la imagen correspondiente (${stripMarkdownArtifacts(text).replace(/:$/, '')})`,
-        })
-      }
+      currentSection.blocks.push({
+        kind: 'imageSlot',
+        label: `Insertar aquí la imagen correspondiente (${stripMarkdownArtifacts(text).replace(/:$/, '')})`,
+      })
     }
   }
 
@@ -155,12 +157,13 @@ export function parseExamToIR(
     const plain = stripMarkdownArtifacts(trimmed)
     if (!plain) continue
 
-    // Saltar encabezados repetidos de estudiante antes de la primera pregunta (evita doble Nombre / Grado / Fecha)
+    // Saltar encabezados repetidos de estudiante o líneas sueltas de grado ("2.° de secundaria 'A'") antes de la primera pregunta
     if (
       qCounter === 0 &&
       sections.length <= 1 &&
       (/^(?:EXAMEN|EVALUACI[ÓO]N|FICHA\s+DE\s+TRABAJO|DATOS\s+DEL\s+ESTUDIANTE)\b/i.test(plain) ||
-        /^(?:Apellidos(?:\s+y\s+Nombres)?|Nombre(?:\s+completo|\s+y\s+Apellidos?)?|Estudiante|Alumno(?:\/a)?|Grado(?:\s*\/\s*|\s+y\s+)Secci[oó]n|Secci[oó]n|Fecha|Nota)\s*:/i.test(plain) ||
+        /^\d{1,2}\.?\s*[°º]\s*(?:de\s+)?(?:primaria|secundaria|grado)\b/i.test(plain) ||
+        /^(?:Apellidos(?:\s+y\s+Nombres)?|Nombre(?:\s+completo|\s+y\s+Apellidos?)?|Estudiante|Alumno(?:\/a)?|Grado(?:\s*\/\s*|\s+y\s+)Secci[oó]n|Grado|Secci[oó]n|Fecha|Nota|Puntaje\s+total)\s*:/i.test(plain) ||
         (/\b(?:Nombre|Apellidos|Grado|Secci[oó]n)\s*:/i.test(plain) && /(?:_{3,}|\/\s*\/)/.test(plain)))
     ) {
       continue
@@ -219,17 +222,12 @@ export function parseExamToIR(
         blocks: [],
       }
       if (
-        figCursor < figures.length &&
         /(?:red\s*tr[oó]fica|cadena\s*alimentaria|ecosistema)/i.test(cleanSec) &&
         !lines.slice(i + 1, i + 6).some((l) => /```svg|<svg|observa/i.test(l))
       ) {
-        const asset = figures[figCursor++]
         currentSection.blocks.push({
-          kind: 'figure',
-          figNumber: figCursor,
-          title: asset.title,
-          source: asset.source,
-          asset,
+          kind: 'imageSlot',
+          label: `Insertar aquí la imagen correspondiente a la sección "${cleanSec}"`,
         })
       }
       continue
@@ -240,7 +238,7 @@ export function parseExamToIR(
       const { headers, rows, endIdx } = parseTable(lines, i)
       i = endIdx
       if (headers.length > 0 && rows.length > 0) {
-        const isMeta = headers.some((h) => /APELLIDOS\s+Y\s+NOMBRES|ESTUDIANTE|DATOS\s+INFORMATIVOS/i.test(h)) && rows.length <= 10
+        const isMeta = isStudentMetadataTable(headers, rows)
         if (!isMeta) {
           if (inRelacionaSection && headers.length === 2) {
             const validRows = rows
@@ -288,8 +286,8 @@ export function parseExamToIR(
       }
     }
 
-    // Pregunta numerada (numeración correlativa estricta 1..N)
-    const qMatch = plain.match(/^(\d{1,2})[.)]\s*(.+)$/)
+    // Pregunta numerada (numeración correlativa estricta 1..N; nunca confundir "2.° de secundaria")
+    const qMatch = plain.match(/^(\d{1,2})[.)]\s+(?!°|º)(.+)$/)
     if (qMatch) {
       let statement = qMatch[2].trim()
       const collectedOptions: string[] = []
@@ -320,12 +318,14 @@ export function parseExamToIR(
         }
         if (nxtRaw.startsWith('|') && collectedOptions.length === 0) {
           const tbl = parseTable(lines, j)
-          collectedRows = tbl.rows
-            .filter((r) => (r[0] || '').trim().length > 0 && (r[1] || '').trim().length > 0)
-            .map((r) => ({
-              left: r[0].replace(/^(?:\d+[.)]\s*|[a-zA-Z][.)]\s*)+/, '').trim(),
-              right: r[1].replace(/^(?:\d+[.)]\s*|[a-zA-Z][.)]\s*)+/, '').trim(),
-            }))
+          if (!isStudentMetadataTable(tbl.headers, tbl.rows)) {
+            collectedRows = tbl.rows
+              .filter((r) => (r[0] || '').trim().length > 0 && (r[1] || '').trim().length > 0)
+              .map((r) => ({
+                left: r[0].replace(/^(?:\d+[.)]\s*|[a-zA-Z][.)]\s*)+/, '').trim(),
+                right: r[1].replace(/^(?:\d+[.)]\s*|[a-zA-Z][.)]\s*)+/, '').trim(),
+              }))
+          }
           j = tbl.endIdx + 1
           break
         }

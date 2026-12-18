@@ -330,5 +330,31 @@ b) Agua salada
       }
     }
     expect(qNums).toEqual([1, 2, 3, 4]) // Numeración correlativa estricta sin repetir 8
+
+    // Regresión: "2.° de secundaria 'A'" + tabla de Apellidos/Grado/Sección/Fecha NUNCA debe volverse pregunta 1
+    const gradeTableExam = `2.° de secundaria "A"
+| Apellidos y nombres: | ______________________ |
+|---|---|
+| Grado: | 2.° |
+| Sección: | "A" |
+| Fecha: | _____ de noviembre de 2026 |
+| Puntaje total: | 20 puntos |
+
+# EXAMEN DE CIENCIA Y TECNOLOGÍA
+## I. OPCIÓN MÚLTIPLE (4 pts)
+1. ¿Cuál es un productor primario?
+a) Fitoplancton
+b) Lobo marino`
+
+    const irGrade = parseExamToIR(
+      gradeTableExam,
+      { area: 'Ciencia y Tecnología' },
+      'MATRIZ DE ESPECIFICACIONES, EXAMEN, CLAVE Y CRITERIOS DE EVA'
+    )
+    expect(irGrade.title).toBe('EXAMEN DE CIENCIA Y TECNOLOGÍA')
+    expect(irGrade.questionCount).toBe(1)
+    const allBlocks = irGrade.sections.flatMap((s) => s.blocks)
+    expect(allBlocks.some((b) => b.kind === 'matching')).toBe(false)
+    expect(allBlocks.some((b) => b.kind === 'table')).toBe(false)
   })
 })

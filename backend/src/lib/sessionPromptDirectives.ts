@@ -407,6 +407,7 @@ ESTRUCTURA PROFESIONAL OBLIGATORIA DENTRO DE UN ÚNICO BLOQUE \`\`\`document ...
 
 ⛔ PROHIBICIONES ESTRICTAS:
 - PROHIBIDO usar listas numeradas (\`1., 2., 3.\`) para resúmenes teóricos, indicaciones, "Tiempo estimado" o "Recomendaciones pedagógicas". Solo las preguntas del examen llevan números \`1., 2., 3.\`.
+- PROHIBIDO generar bloques \`<svg>\`, dibujos ASCII, diagramas en código o URLs de imágenes. Cuando una pregunta requiera una imagen, esquema o gráfico, escribe únicamente una indicación clara para el docente: \`[Nota para el docente: Insertar aquí imagen de <descripción exacta del gráfico requerido>]\`.
 - PROHIBIDO inventar competencias que no existan en el CNEB oficial, repetir preguntas, dejar enunciados truncados o pegar títulos de sección al final de una oración.
 - PROHIBIDO usar emojis o bordes ASCII art (\`╔\`, \`═\`, \`│\`).
 ════════════════════════════════════════════════════════════════\n\n`;

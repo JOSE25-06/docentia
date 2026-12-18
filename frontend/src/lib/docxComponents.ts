@@ -683,9 +683,8 @@ export function matchingTable(
     const rightRaw = (r[1] || '').trim()
     const leftLabel = /^\d+[.)]\s+/.test(leftRaw) ? leftRaw : `${idx + 1}. ${leftRaw}`
     const letter = String.fromCharCode(97 + idx)
-    const rightText = addAnswerColumn
-      ? `(     )  ${letter}) ${rightRaw}`
-      : `${letter}) ${rightRaw}`
+    const rightWithLetter = /^[a-zA-Z][.)]\s+/.test(rightRaw) ? rightRaw : `${letter}) ${rightRaw}`
+    const rightText = addAnswerColumn ? `(     )  ${rightWithLetter}` : rightWithLetter
 
     return new TableRow({
       cantSplit: true,

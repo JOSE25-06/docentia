@@ -7,6 +7,7 @@ import {
   buildPracticePdfDocument,
   extractDocumentFromMessage,
   resolvePedagogicalDocBadge,
+  synthesizeDiagramSvg,
 } from '../lib/exportDoc'
 import {
   cleanEditorialMarkdown,
@@ -280,5 +281,11 @@ d) Ballena jorobada
     const examPdfRaw = examPdf.output()
     expect(examPdfRaw.startsWith('%PDF-')).toBe(true)
     expect(examPdf.getNumberOfPages()).toBeGreaterThanOrEqual(1)
+
+    expect(synthesizeDiagramSvg('¿Cuál es un componente abiótico?', '')).toBeNull()
+    const trophicSvg = synthesizeDiagramSvg('Observa la red trófica del ecosistema marino peruano', '')
+    expect(trophicSvg).not.toBeNull()
+    expect(trophicSvg).toContain('RED TRÓFICA')
+    expect(trophicSvg).not.toContain('37°')
   })
 })

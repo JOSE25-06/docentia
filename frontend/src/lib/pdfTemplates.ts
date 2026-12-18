@@ -422,11 +422,11 @@ export function buildStudentExamPdf(
 
     const plain = cleanPdfText(trimmed.replace(/^#{1,6}\s*/, ''))
 
-    // Saltar encabezados repetidos al inicio
+    // Saltar encabezados repetidos al inicio (incluye Nombre:, Grado/Sección:, Fecha:, Nota:)
     if (
-      i < 10 &&
+      i < 16 &&
       (/^(?:EXAMEN|EVALUACI[ÓO]N|FICHA\s+DE\s+TRABAJO|DATOS\s+DEL\s+ESTUDIANTE)\b/i.test(plain) ||
-        /^(?:Apellidos\s+y\s+Nombres|Grado\s+y\s+Secci[oó]n|Fecha\s*:|Nota\s*:)/i.test(plain))
+        /^(?:Apellidos\s+y\s+Nombres|Nombre(?:\s+y\s+Apellidos?)?|Estudiante|Alumno(?:\/a)?|Grado(?:\s*\/\s*|\s+y\s+)Secci[oó]n|Fecha|Nota)\s*:/i.test(plain))
     ) {
       continue
     }
@@ -451,7 +451,7 @@ export function buildStudentExamPdf(
       continue
     }
     if (inInstructions) {
-      if (/^(?:[IVX]+\.\s+|#{1,3}\s+)/.test(trimmed)) {
+      if (/^(?:[IVX]+\.\s+|#{1,6}\s+)/.test(trimmed)) {
         flushInstructions()
       } else {
         instructionBuffer.push(plain.replace(/^(?:\d+[.)]|[-•])\s*/, ''))
@@ -490,8 +490,8 @@ export function buildStudentExamPdf(
       continue
     }
 
-    // Secciones (I., II., ### ...)
-    if (/^#{1,3}\s+/.test(trimmed) || /^[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ]/.test(plain)) {
+    // Secciones (I., II., ###, #### ...)
+    if (/^#{1,6}\s+/.test(trimmed) || /^[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ]/.test(plain)) {
       inTrueFalseSection = /VERDADERO\s+O\s+FALSO/i.test(plain)
       inRelacionaSection = /RELACIONA|EMPAREJA|CORRESPONDENCIA/i.test(plain)
       pendingMatchingPrompt = null
@@ -521,7 +521,7 @@ export function buildStudentExamPdf(
           continue
         }
         const rPlain = cleanPdfText(rLine.replace(/^#{1,6}\s*/, ''))
-        if (/^(?:\d{1,2}[.)]\s+|#{1,3}\s+|[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ])/.test(rPlain)) break
+        if (/^(?:\d{1,2}[.)]\s+|#{1,6}\s+|[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ])/.test(rPlain)) break
         readingParas.push(rLine)
         rj++
       }
@@ -574,7 +574,7 @@ export function buildStudentExamPdf(
           collectedOptions.length === 0 &&
           !collectedTable &&
           !isTF &&
-          !/^(?:\d{1,2}[.)]\s+|#{1,3}\s+|[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ]|Justificaci[oó]n\s*:|Rpta\s*:|_{4,})/i.test(nxtPlain)
+          !/^(?:\d{1,2}[.)]\s+|#{1,6}\s+|[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ]|Justificaci[oó]n\s*:|Rpta\s*:|_{4,})/i.test(nxtPlain)
         ) {
           let look = j + 1
           while (look < lines.length && !lines[look].trim()) look++
@@ -599,7 +599,7 @@ export function buildStudentExamPdf(
           isTF &&
           collectedOptions.length === 0 &&
           !collectedTable &&
-          !/^(?:\d{1,2}[.)]\s+|#{1,3}\s+|[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ])/.test(nxtPlain)
+          !/^(?:\d{1,2}[.)]\s+|#{1,6}\s+|[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ])/.test(nxtPlain)
         ) {
           statement = `${statement} — ${nxtPlain}`
           j++
@@ -755,7 +755,7 @@ export function buildStudentExamPdf(
     y += pLines.length * lh + 2
     if (
       figCursor < figures.length &&
-      /(?:observa\s+(?:el\s+siguiente|la\s+siguiente|el\s+gr[aá]fico|la\s+figura|el\s+esquema)|red\s*tr[oó]fica)/i.test(plain)
+      /observa\s+(?:el\s+siguiente|la\s+siguiente|el\s+gr[aá]fico|la\s+red\s*tr[oó]fica|la\s+figura|el\s+esquema)/i.test(plain)
     ) {
       const fig = figures[figCursor++]
       renderFigureAsset(fig)

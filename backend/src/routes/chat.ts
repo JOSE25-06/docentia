@@ -1740,6 +1740,7 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
         console.log(`[AI Engine] ⚡ MODO ESCALACIÓN TITANIO ACTIVADO: ${escalationAnalysis.reason}`);
         rawOrModels = [
           envModel,
+          'anthropic/claude-haiku-5.5',
           'anthropic/claude-haiku-4.5',
           'anthropic/claude-3.5-sonnet',
           'google/gemini-2.5-pro',
@@ -1752,6 +1753,7 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
         // Consultas documentales estándar (Sesiones CNEB, Fichas de lectura, Exámenes, Rúbricas)
         rawOrModels = [
           envModel,
+          'anthropic/claude-haiku-5.5',
           'anthropic/claude-haiku-4.5',
           'anthropic/claude-3.5-haiku',
           'deepseek/deepseek-chat',
@@ -1764,6 +1766,7 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
         // Consultas conversacionales y chat interactivo rápido
         rawOrModels = [
           envModel,
+          'anthropic/claude-haiku-5.5',
           'anthropic/claude-haiku-4.5',
           'anthropic/claude-3.5-haiku',
           'google/gemini-2.5-flash-lite',

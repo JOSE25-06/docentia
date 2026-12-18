@@ -4583,27 +4583,10 @@ export async function downloadTeacherSolutionDocx(
   URL.revokeObjectURL(url)
 }
 
-async function extractExamFigureAssets(content: string): Promise<EmbeddedFigureAsset[]> {
-  const assets: EmbeddedFigureAsset[] = []
-  const svgMatches = Array.from(content.matchAll(/<svg\b[\s\S]*?<\/svg>/gi))
-
-  for (const m of svgMatches) {
-    const pngRes = await svgToHighResPngBuffer(m[0], 1200, 680)
-    if (pngRes) {
-      assets.push({
-        bytes: pngRes.buffer,
-        dataUrl: pngRes.dataUrl,
-        type: 'png',
-        widthPx: 1200,
-        heightPx: 680,
-        title: 'Esquema gráfico de la pregunta',
-        source: 'Elaboración propia con fines pedagógicos (CNEB).',
-      })
-    }
-  }
-
-  // Solo incrustar diagramas explícitos (<svg>...</svg>); si no hay imagen, el motor documental coloca un recuadro limpio para que el docente inserte su imagen.
-  return assets
+async function extractExamFigureAssets(_content: string): Promise<EmbeddedFigureAsset[]> {
+  // No generar ni incrustar imágenes automáticas: el motor documental inserta un recuadro limpio
+  // indicando al docente qué imagen colocar según cada pregunta.
+  return []
 }
 
 export async function downloadWordDoc(

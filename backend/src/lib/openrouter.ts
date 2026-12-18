@@ -163,7 +163,7 @@ export class OpenRouterService {
   }
 
   public getDefaultModel(): string {
-    return (process.env.OPENROUTER_MODEL || 'deepseek/deepseek-chat').trim();
+    return (process.env.OPENROUTER_MODEL || 'anthropic/claude-haiku-4.5').trim();
   }
 
   public getDefaultTimeoutMs(): number {

@@ -155,12 +155,13 @@ export function parseExamToIR(
     const plain = stripMarkdownArtifacts(trimmed)
     if (!plain) continue
 
-    // Saltar encabezados repetidos de estudiante antes de iniciar la primera sección
-    const beforeFirstSection = sections.length === 0 && currentSection.blocks.length === 0
+    // Saltar encabezados repetidos de estudiante antes de la primera pregunta (evita doble Nombre / Grado / Fecha)
     if (
-      beforeFirstSection &&
+      qCounter === 0 &&
+      sections.length <= 1 &&
       (/^(?:EXAMEN|EVALUACI[ÓO]N|FICHA\s+DE\s+TRABAJO|DATOS\s+DEL\s+ESTUDIANTE)\b/i.test(plain) ||
-        /^(?:Apellidos\s+y\s+Nombres|Nombre(?:\s+y\s+Apellidos?)?|Estudiante|Alumno(?:\/a)?|Grado(?:\s*\/\s*|\s+y\s+)Secci[oó]n|Fecha|Nota)\s*:/i.test(plain))
+        /^(?:Apellidos(?:\s+y\s+Nombres)?|Nombre(?:\s+completo|\s+y\s+Apellidos?)?|Estudiante|Alumno(?:\/a)?|Grado(?:\s*\/\s*|\s+y\s+)Secci[oó]n|Secci[oó]n|Fecha|Nota)\s*:/i.test(plain) ||
+        (/\b(?:Nombre|Apellidos|Grado|Secci[oó]n)\s*:/i.test(plain) && /(?:_{3,}|\/\s*\/)/.test(plain)))
     ) {
       continue
     }
@@ -194,19 +195,13 @@ export function parseExamToIR(
       }
     }
 
-    // Bloques SVG -> figura
+    // Bloques SVG -> no generar dibujo automático; dejar recuadro limpio para que el docente inserte su imagen
     if (/^```svg\b|^<svg\b/i.test(trimmed)) {
       while (i + 1 < lines.length && !/```|<\/svg>/i.test(lines[i])) i++
-      if (figCursor < figures.length) {
-        const asset = figures[figCursor++]
-        currentSection.blocks.push({
-          kind: 'figure',
-          figNumber: figCursor,
-          title: asset.title,
-          source: asset.source,
-          asset,
-        })
-      }
+      currentSection.blocks.push({
+        kind: 'imageSlot',
+        label: 'Espacio para insertar la imagen o gráfico correspondiente a esta pregunta',
+      })
       continue
     }
 

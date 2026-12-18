@@ -1740,38 +1740,35 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
         console.log(`[AI Engine] ⚡ MODO ESCALACIÓN TITANIO ACTIVADO: ${escalationAnalysis.reason}`);
         rawOrModels = [
           envModel,
-          'deepseek/deepseek-chat',
-          'google/gemini-2.5-pro',
-          'deepseek/deepseek-r1',
+          'anthropic/claude-haiku-4.5',
           'anthropic/claude-3.5-sonnet',
+          'google/gemini-2.5-pro',
+          'deepseek/deepseek-chat',
+          'deepseek/deepseek-r1',
           'google/gemini-2.5-flash',
-          'nvidia/nemotron-3.5-lightning:free',
           'openrouter/free',
         ];
       } else if (isComplexQuery) {
-        // Consultas documentales estándar (Sesiones CNEB, Fichas de lectura, Rúbricas iniciales)
+        // Consultas documentales estándar (Sesiones CNEB, Fichas de lectura, Exámenes, Rúbricas)
         rawOrModels = [
           envModel,
+          'anthropic/claude-haiku-4.5',
+          'anthropic/claude-3.5-haiku',
           'deepseek/deepseek-chat',
           'google/gemini-2.5-flash',
-          'google/gemini-2.5-flash-lite',
           'meta-llama/llama-3.3-70b-instruct',
-          'deepseek/deepseek-r1',
           'google/gemini-2.5-pro',
-          'nvidia/nemotron-3.5-lightning:free',
-          'nvidia/nemotron-3-ultra-550b-a55b:free',
-          'google/gemma-4-31b-it:free',
           'openrouter/free',
         ];
       } else {
         // Consultas conversacionales y chat interactivo rápido
         rawOrModels = [
           envModel,
+          'anthropic/claude-haiku-4.5',
+          'anthropic/claude-3.5-haiku',
           'google/gemini-2.5-flash-lite',
           'deepseek/deepseek-chat',
           'google/gemini-2.5-flash',
-          'meta-llama/llama-3.3-70b-instruct',
-          'nvidia/nemotron-3.5-lightning:free',
           'openrouter/free',
         ];
       }

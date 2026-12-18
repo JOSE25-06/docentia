@@ -231,6 +231,11 @@ export class OpenRouterService {
         };
         if (options.includeReasoning !== undefined) {
           bodyPayload.include_reasoning = options.includeReasoning;
+          if (options.includeReasoning === false) {
+            // Desactivar explícitamente tokens de razonamiento oculto en modelos thinking (ej. Claude Haiku)
+            // para evitar que consuman todo el presupuesto de max_tokens y trunquen el examen.
+            bodyPayload.reasoning = { enabled: false, exclude: true };
+          }
         }
 
         const response = await fetch(endpoint, {

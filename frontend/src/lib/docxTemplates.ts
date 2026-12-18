@@ -103,15 +103,20 @@ export function cleanEditorialMarkdown(raw: string): string {
 }
 
 export function detectEditorialDocKind(content: string, title?: string): EditorialDocKind {
-  const head = `${title || ''}\n${(content || '').slice(0, 800)}`.toUpperCase()
-  if (/SOLUCIONARIO|CLAVE\s+DE\s+RESPUESTAS\s+Y\s+MATRIZ/.test(head)) return 'SOLUCIONARIO'
-  if (/EXAMEN|EVALUACI[ÓO]N\s+(?:BIMESTRAL|TRIMESTRAL|DIAGN[ÓO]STICA|ESCRITA)|PRUEBA\s+ESCRITA/.test(head)) {
+  const head = `${title || ''}\n${(content || '').slice(0, 3000)}`.toUpperCase()
+  if (/^\s*(?:SOLUCIONARIO|CLAVE\s+DE\s+RESPUESTAS\s+Y\s+MATRIZ)\b/.test(head)) return 'SOLUCIONARIO'
+  if (
+    /EXAMEN|EVALUACI[ÓO]N\s+(?:BIMESTRAL|TRIMESTRAL|DIAGN[ÓO]STICA|ESCRITA|SUMATIVA|DE\s+UNIDAD)|PRUEBA\s+(?:ESCRITA|OBJETIVA)|MATRIZ\s+DE\s+ESPECIFICACIONES/.test(
+      head
+    )
+  ) {
     return 'EXAMEN'
   }
-  if (/SESI[ÓO]N\s+DE\s+APRENDIZAJE|DATOS\s+INFORMATIVOS/.test(head)) return 'SESION_APRENDIZAJE'
+  if (/SESI[ÓO]N\s+DE\s+APRENDIZAJE/.test(head)) return 'SESION_APRENDIZAJE'
   if (/LISTA\s+DE\s+COTEJO|R[ÚU]BRICA/.test(head)) return 'LISTA_COTEJO'
   if (/FICHA\s+DE\s+(?:TRABAJO|APLICACI[ÓO]N|ACTIVIDAD)|PR[ÁA]CTICA\s+DIRIGIDA/.test(head)) return 'FICHA_TRABAJO'
   if (/LECTURA|TEXTO\s+DE\s+AN[ÁA]LISIS/.test(head)) return 'LECTURA'
+  if (/DATOS\s+INFORMATIVOS/.test(head)) return 'SESION_APRENDIZAJE'
   return 'FICHA_TRABAJO'
 }
 
@@ -442,11 +447,15 @@ export function buildEditorialDocx(
     // Pregunta numerada (automática y continua)
     const qMatch = plain.match(/^(\d{1,2})[.)]\s*(.+)$/)
     if (qMatch && (kind === 'EXAMEN' || kind === 'FICHA_TRABAJO')) {
-      const statement = qMatch[2].trim()
+      let statement = qMatch[2].trim()
       const collectedOptions: string[] = []
       let j = i + 1
-      let isTF = inTrueFalseSection || /\(\s*\)\s*$/.test(statement)
-      let openLines = 0
+      let isTF = inTrueFalseSection || /\(\s*\)\s*(?:Justificaci[oó]n\s*:.*)?$/i.test(statement)
+      let openLines = /Justificaci[oó]n\s*:/i.test(statement) ? 1 : 0
+      statement = statement
+        .replace(/\(\s*\)\s*(?:Justificaci[oó]n\s*:[\s_.]*)?$/i, '')
+        .replace(/\s*Justificaci[oó]n\s*:[\s_.]*$/i, '')
+        .trim()
 
       while (j < lines.length) {
         const nxt = lines[j].trim()

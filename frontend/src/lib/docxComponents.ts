@@ -179,12 +179,12 @@ export function studentInfoBox(meta: {
             value
               ? new TextRun({ text: value, font: fonts.primary, size: sizesHalfPt.table, color: colors.black })
               : new TextRun({
-                  text: '\u00A0'.repeat(blankSpaces),
-                  font: fonts.primary,
-                  size: sizesHalfPt.table,
-                  color: colors.black,
-                  underline: { type: UnderlineType.SINGLE },
-                }),
+                text: '\u00A0'.repeat(blankSpaces),
+                font: fonts.primary,
+                size: sizesHalfPt.table,
+                color: colors.black,
+                underline: { type: UnderlineType.SINGLE },
+              }),
             ...(suffix
               ? [new TextRun({ text: suffix, font: fonts.primary, size: sizesHalfPt.table, color: colors.black })]
               : []),
@@ -330,7 +330,7 @@ export function mcQuestion(
     .map((o) => o.replace(/^[a-eA-E][.)]\s*/, '').trim())
     .filter(Boolean)
 
-  const stmtRuns = buildRuns(cleanInlineText(statement), { size: sizesHalfPt.question })
+  const stmtRuns = buildRuns(cleanInlineText(statement), { size: sizesHalfPt.question, bold: true })
   if (pointsLabel) {
     stmtRuns.push(
       new TextRun({
@@ -354,15 +354,15 @@ export function mcQuestion(
       children: useAutoNumbering || num === null
         ? stmtRuns
         : [
-            new TextRun({
-              text: `${num}. `,
-              font: fonts.primary,
-              size: sizesHalfPt.question,
-              bold: true,
-              color: colors.navy,
-            }),
-            ...stmtRuns,
-          ],
+          new TextRun({
+            text: `${num}. `,
+            font: fonts.primary,
+            size: sizesHalfPt.question,
+            bold: true,
+            color: colors.navy,
+          }),
+          ...stmtRuns,
+        ],
     })
   )
 
@@ -389,7 +389,7 @@ export function mcQuestion(
               children: [
                 new Paragraph({
                   style: DOCX_STYLE_IDS.bodyText,
-                  spacing: { before: 0, after: spacing.betweenOptionsPt, line: spacing.line115 },
+                  spacing: { before: 0, after: spacing.betweenOptionsPt, line: spacing.line150 },
                   children: buildRuns(optLeft, { size: sizesHalfPt.option }),
                 }),
               ],
@@ -400,7 +400,7 @@ export function mcQuestion(
               children: [
                 new Paragraph({
                   style: DOCX_STYLE_IDS.bodyText,
-                  spacing: { before: 0, after: spacing.betweenOptionsPt, line: spacing.line115 },
+                  spacing: { before: 0, after: spacing.betweenOptionsPt, line: spacing.line150 },
                   children: optRight ? buildRuns(optRight, { size: sizesHalfPt.option }) : [],
                 }),
               ],
@@ -457,7 +457,7 @@ export function trueFalseQuestion(
     ? `\t${symbols.checkbox} V   ${symbols.checkbox} F   (${pointsLabel})`
     : `\t${symbols.checkbox} V   ${symbols.checkbox} F`
 
-  const runs = buildRuns(cleanInlineText(statement), { size: sizesHalfPt.question })
+  const runs = buildRuns(cleanInlineText(statement), { size: sizesHalfPt.question, bold: true })
   runs.push(
     new TextRun({
       text: rightMarker,
@@ -479,15 +479,15 @@ export function trueFalseQuestion(
         useAutoNumbering || num === null
           ? runs
           : [
-              new TextRun({
-                text: `${num}. `,
-                font: fonts.primary,
-                size: sizesHalfPt.question,
-                bold: true,
-                color: colors.navy,
-              }),
-              ...runs,
-            ],
+            new TextRun({
+              text: `${num}. `,
+              font: fonts.primary,
+              size: sizesHalfPt.question,
+              bold: true,
+              color: colors.navy,
+            }),
+            ...runs,
+          ],
     }),
   ]
 
@@ -513,7 +513,7 @@ export function openQuestion(
   useAutoNumbering = true
 ): Paragraph[] {
   const { fonts, sizesHalfPt, colors, page } = DESIGN_TOKENS
-  const runs = buildRuns(cleanInlineText(statement), { size: sizesHalfPt.question })
+  const runs = buildRuns(cleanInlineText(statement), { size: sizesHalfPt.question, bold: true })
   if (pointsLabel) {
     runs.push(
       new TextRun({
@@ -536,15 +536,15 @@ export function openQuestion(
         useAutoNumbering || num === null
           ? runs
           : [
-              new TextRun({
-                text: `${num}. `,
-                font: fonts.primary,
-                size: sizesHalfPt.question,
-                bold: true,
-                color: colors.navy,
-              }),
-              ...runs,
-            ],
+            new TextRun({
+              text: `${num}. `,
+              font: fonts.primary,
+              size: sizesHalfPt.question,
+              bold: true,
+              color: colors.navy,
+            }),
+            ...runs,
+          ],
     }),
   ]
 
@@ -576,13 +576,13 @@ export function matchingTable(
       ...buildRuns(cleanInlineText(consigna), { bold: true, size: DESIGN_TOKENS.sizesHalfPt.body }),
       ...(pointsLabel
         ? [
-            new TextRun({
-              text: `\t(${pointsLabel})`,
-              font: DESIGN_TOKENS.fonts.primary,
-              size: DESIGN_TOKENS.sizesHalfPt.instructions,
-              color: DESIGN_TOKENS.colors.grayMedium,
-            }),
-          ]
+          new TextRun({
+            text: `\t(${pointsLabel})`,
+            font: DESIGN_TOKENS.fonts.primary,
+            size: DESIGN_TOKENS.sizesHalfPt.instructions,
+            color: DESIGN_TOKENS.colors.grayMedium,
+          }),
+        ]
         : []),
     ],
   })
@@ -747,8 +747,8 @@ export function rubricTable(headers: string[], rows: string[][]): Table {
     numCols === 4
       ? [0.46, 0.14, 0.14, 0.26]
       : numCols === 5
-      ? [0.08, 0.44, 0.12, 0.12, 0.24]
-      : undefined
+        ? [0.08, 0.44, 0.12, 0.12, 0.24]
+        : undefined
   return dataTable(headers, rows, ratios)
 }
 

@@ -54,10 +54,11 @@ export const DESIGN_TOKENS = {
   spacing: {
     line115: 276, // 1.15 * 240
     line130: 312, // 1.30 * 240 (lecturas largas)
+    line150: 360, // 1.50 * 240
     afterBodyPt: 120, // 6 pt
     beforeSectionPt: 280, // 14 pt
     afterSectionPt: 120, // 6 pt
-    betweenQuestionsPt: 200, // 10 pt
+    betweenQuestionsPt: 240, // 12 pt
     betweenOptionsPt: 60, // 3 pt
     answerLineBeforePt: 200, // 10 pt
     answerLineAfterPt: 80, // 4 pt
@@ -104,7 +105,7 @@ export function buildDocxStyles(): IStylesOptions {
           language: { value: fonts.language },
         },
         paragraph: {
-          spacing: { line: spacing.line115, after: spacing.afterBodyPt },
+          spacing: { line: spacing.line150, after: spacing.afterBodyPt },
         },
       },
     },
@@ -186,7 +187,7 @@ export function buildDocxStyles(): IStylesOptions {
         },
         paragraph: {
           alignment: AlignmentType.LEFT,
-          spacing: { before: 0, after: spacing.afterBodyPt, line: spacing.line115 },
+          spacing: { before: 0, after: spacing.afterBodyPt, line: spacing.line150 },
         },
       },
       {
@@ -214,7 +215,7 @@ export function buildDocxStyles(): IStylesOptions {
         run: {
           font: fonts.primary,
           size: sizesHalfPt.question,
-          bold: false,
+          bold: true,
           color: colors.black,
         },
         paragraph: {
@@ -223,7 +224,7 @@ export function buildDocxStyles(): IStylesOptions {
             left: indents.questionHangingTwips,
             hanging: indents.questionHangingTwips,
           },
-          spacing: { before: spacing.betweenQuestionsPt, after: spacing.betweenOptionsPt, line: spacing.line115 },
+          spacing: { before: spacing.betweenQuestionsPt, after: spacing.betweenOptionsPt, line: spacing.line150 },
           keepNext: true,
           keepLines: true,
         },

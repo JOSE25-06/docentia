@@ -237,5 +237,35 @@ Docente: Administrador Principal`
     )
     const sessionBuf = await Packer.toBuffer(sessionDoc)
     expect(sessionBuf.byteLength).toBeGreaterThan(2000)
+
+    const longHeaderExam = `DATOS INFORMATIVOS | DETALLE INSTITUCIONAL
+| Campo | Detalle |
+|---|---|
+| INSTITUCIÓN EDUCATIVA | I.E. NUEVO HORIZONTE |
+| Grado y Sección | 2.° "A" - Secundaria |
+| Docente Responsable | ____________________ |
+| Área Curricular | Ciencia y Tecnología |
+| Duración | 45 minutos |
+| Fecha | 29 de octubre de 2026 |
+
+MATRIZ DE ESPECIFICACIONES - EVALUACIÓN BIMESTRAL IV
+| N° | CAPACIDAD CNEB | DESEMPEÑO PRECISADO | INDICADOR | PREG. | NIVEL |
+|---|---|---|---|---|---|
+| 1 | Comprende conocimientos sobre seres vivos | Identifica componentes bióticos y abióticos en ecosistemas peruanos | Clasifica organismos por nivel trófico | 1, 2, 7 | Básico |
+| 2 | Evalúa implicancias científicas | Analiza consecuencias de alteraciones en redes tróficas | Predice efectos de la desaparición de especies clave | 8, 9 | Intermedio |
+| 3 | Usa conocimientos sobre biodiversidad | Propone acciones para mitigar impactos humanos | Explica casos reales de contaminación en Perú | 10, 11, 12 | Avanzado |
+
+EXAMEN DE CIENCIA Y TECNOLOGÍA
+1. ¿Qué organismo cumple el rol de productor en la cadena alimentaria marina de Paracas?
+a) Pelícano
+b) Anchoveta
+c) Fitoplancton
+d) Ballena jorobada
+5. Los hongos son considerados productores en los ecosistemas. ( ) Justificación: ____________________`
+
+    expect(resolvePedagogicalDocBadge(longHeaderExam, 'Documento Pedagógico')).toBe('EXAMEN DEL ESTUDIANTE')
+    const splitLong = splitExamAndTeacherMaterial(longHeaderExam)
+    expect(splitLong.studentContent).not.toContain('MATRIZ DE ESPECIFICACIONES')
+    expect(splitLong.studentContent).toContain('EXAMEN DE CIENCIA Y TECNOLOGÍA')
   })
 })

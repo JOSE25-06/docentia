@@ -17,6 +17,7 @@ import {
   buildEditorialDocx,
 } from '../lib/docxTemplates'
 import { buildStudentExamPdf } from '../lib/pdfTemplates'
+import { parseExamToIR } from '../lib/examDocumentIR'
 
 describe('Frontend Document Parsing, Word (.docx) & PDF (.pdf) Export Verification', () => {
   it('excludes teacher recommendations, time estimates, and theory bullets from exam questions while preserving reading passages', () => {
@@ -287,5 +288,46 @@ d) Ballena jorobada
     expect(trophicSvg).not.toBeNull()
     expect(trophicSvg).toContain('RED TRÓFICA')
     expect(trophicSvg).not.toContain('37°')
+
+    const noisyExam = `# EXAMEN DE CIENCIA Y TECNOLOGÍA
+Nombre:** ______________________
+Grado/Sección: **2.° "A"** ____ Fecha:** ___/___/___
+
+#### I. OPCIÓN MÚLTIPLE (4 pts)
+1. En un ecosistema marino, ¿cuál es un componente abiótico?
+a) Algas
+b) Agua salada
+
+#### II. VERDADERO O FALSO (3 pts)
+5. Los hongos son productores.
+6. La tala ilegal afecta solo a los árboles.
+#### III. RELACIONA (2 pts)
+| Organismo | Categoría |
+|---|---|
+| 8. Cochinilla | a) Consumidor primario |
+| 9. Zorro andino | b) Consumidor secundario |
+| | c) Consumidor terciario |
+
+#### IV. ANALIZA LA RED TRÓFICA (4 pts)
+8. ¿Qué ocurriría si desaparece el bonito? Explica dos consecuencias:`
+
+    const ir = parseExamToIR(noisyExam, { area: 'Ciencia y Tecnología' }, 'Documento_Pedagogico_CNEB')
+    expect(ir.title).toBe('EXAMEN DE CIENCIA Y TECNOLOGÍA')
+    expect(ir.meta.gradeSection).toBe('2.° "A"')
+    const qNums: number[] = []
+    for (const s of ir.sections) {
+      expect(s.heading).not.toContain('#')
+      for (const b of s.blocks) {
+        if (b.kind === 'mc' || b.kind === 'tf' || b.kind === 'open') qNums.push(b.num)
+        if (b.kind === 'matching') {
+          expect(b.rows).toHaveLength(2) // Sin fila vacía "3."
+          expect(b.rows[0].right).not.toMatch(/^a\)/)
+        }
+        if (b.kind === 'open') {
+          expect(b.lineCount).toBeGreaterThanOrEqual(3)
+        }
+      }
+    }
+    expect(qNums).toEqual([1, 2, 3, 4]) // Numeración correlativa estricta sin repetir 8
   })
 })

@@ -30,6 +30,7 @@ import {
   titleBlock,
   trueFalseQuestion,
 } from './docxComponents'
+import { parseExamToIR } from './examDocumentIR'
 
 export type EditorialDocKind =
   | 'EXAMEN'
@@ -658,7 +659,86 @@ export function buildStudentExamDocx(
   docTitle?: string,
   figures: EmbeddedFigureAsset[] = []
 ): Document {
-  return buildEditorialDocx(rawContent, meta, docTitle, 'EXAMEN', figures)
+  const ir = parseExamToIR(rawContent, meta, docTitle, figures)
+  const children: (Paragraph | Table)[] = []
+
+  children.push(...titleBlock(ir.title, ir.subtitle))
+  children.push(
+    studentInfoBox({
+      gradeSection: ir.meta.gradeSection,
+      date: ir.meta.date,
+      showScore: true,
+    })
+  )
+  children.push(new Paragraph({ style: DOCX_STYLE_IDS.bodyText, spacing: { before: 0, after: 80 }, children: [] }))
+
+  if (ir.instructions.length > 0) {
+    children.push(instructionsBox(ir.instructions, ir.duration, ir.maxScore))
+    children.push(new Paragraph({ style: DOCX_STYLE_IDS.bodyText, spacing: { before: 0, after: 80 }, children: [] }))
+  }
+
+  for (const sec of ir.sections) {
+    if (sec.heading) {
+      children.push(sectionHeader(sec.heading, sec.scoreLabel))
+    }
+    for (const blk of sec.blocks) {
+      switch (blk.kind) {
+        case 'reading':
+          children.push(readingBox(blk.title, blk.paragraphs))
+          children.push(new Paragraph({ style: DOCX_STYLE_IDS.bodyText, spacing: { before: 0, after: 120 }, children: [] }))
+          break
+        case 'mc':
+          children.push(...mcQuestion(blk.num, blk.statement, blk.options, blk.pointsLabel, false))
+          break
+        case 'tf':
+          children.push(...trueFalseQuestion(blk.num, blk.statement, blk.justificationLines, blk.pointsLabel, false))
+          break
+        case 'matching':
+          children.push(
+            ...matchingTable(
+              blk.consigna,
+              ['Columna A', 'Columna B'],
+              blk.rows.map((r) => [r.left, r.right]),
+              blk.pointsLabel,
+              false,
+              true
+            )
+          )
+          break
+        case 'open':
+          children.push(...openQuestion(blk.num, blk.statement, blk.lineCount, blk.pointsLabel, false))
+          break
+        case 'figure':
+          children.push(
+            ...figure(
+              blk.asset.bytes,
+              blk.asset.type,
+              blk.asset.widthPx,
+              blk.asset.heightPx,
+              blk.figNumber,
+              blk.title,
+              blk.source
+            )
+          )
+          break
+        case 'table':
+          children.push(dataTable(blk.headers, blk.rows))
+          children.push(new Paragraph({ style: DOCX_STYLE_IDS.bodyText, spacing: { before: 0, after: 80 }, children: [] }))
+          break
+        case 'paragraph':
+          children.push(
+            new Paragraph({
+              style: DOCX_STYLE_IDS.bodyText,
+              spacing: { before: 0, after: DESIGN_TOKENS.spacing.afterBodyPt, line: DESIGN_TOKENS.spacing.line150 },
+              children: buildRuns(blk.text),
+            })
+          )
+          break
+      }
+    }
+  }
+
+  return buildDocxDocument(children, 'EXAMEN', ir.meta, ir.title)
 }
 
 export function buildTeacherSolutionDocx(

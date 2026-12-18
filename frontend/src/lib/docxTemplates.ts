@@ -54,6 +54,7 @@ export interface EditorialMeta {
 
 export interface EmbeddedFigureAsset {
   bytes: Uint8Array
+  dataUrl?: string
   type: 'png' | 'jpg' | 'gif' | 'bmp'
   widthPx: number
   heightPx: number
@@ -97,6 +98,8 @@ export function cleanEditorialMarkdown(raw: string): string {
       return linePrefix.trimStart().startsWith('|') ? m : ''
     })
     .replace(/\[\s*Texto\s+de\s+\d+\s+palabras[^\]]*\]/gi, '')
+    .replace(/^\s*`{3,}\s*$/gm, '')
+    .replace(/^(\s*\d{1,2}[.)]\s*)\(\s*\)\s*/gm, '$1')
     .replace(/[\u4E00-\u9FFF\u3400-\u4DBF]/g, '')
     .replace(/\n{3,}/g, '\n\n')
 
@@ -158,7 +161,7 @@ export function splitExamAndTeacherMaterial(rawContent: string): {
     // Detectar inicio de bloque docente previo (Datos informativos / Matriz de especificaciones)
     if (
       mode === 'student' &&
-      /^(?:MATRIZ\s+DE\s+ESPECIFICACIONES|DATOS\s+INFORMATIVOS)\b/.test(upper)
+      /^\|?\s*(?:MATRIZ\s+DE\s+ESPECIFICACIONES|DATOS\s+INFORMATIVOS)\b/.test(upper)
     ) {
       mode = 'teacher_matrix'
       inSpecTable = false
@@ -319,17 +322,24 @@ export function buildEditorialDocx(
   const children: (Paragraph | Table)[] = []
 
   const rawTitle = docTitle || meta.title
-  const effectiveTitle =
-    rawTitle && !/planificaci[oó]n\s+curricular/i.test(rawTitle)
-      ? rawTitle
+  const isGenericTitle =
+    !rawTitle ||
+    /^(?:documento[_\s]+pedag[oó]gico(?:[_\s]+cneb)?|planificaci[oó]n\s+curricular)(?:[_\s]+\d+)?$/i.test(
+      rawTitle.trim()
+    )
+  const headingMatch = content.match(/^\s*(?:#{1,3}\s*)?((?:EXAMEN|EVALUACI[ÓO]N|PR[AÁ]CTICA|FICHA)[^\n]{3,90})/im)
+  const effectiveTitle = !isGenericTitle
+    ? rawTitle!
+    : headingMatch
+      ? headingMatch[1].replace(/\*{1,3}/g, '').trim()
       : docKindLabel(kind)
 
-  children.push(...titleBlock(effectiveTitle, meta.area ? `${meta.area}${meta.gradeSection ? ` · ${meta.gradeSection}` : ''}` : undefined))
+  children.push(...titleBlock(effectiveTitle, meta.area ? `${meta.area}${meta.gradeSection || meta.grade ? ` · ${meta.gradeSection || meta.grade}` : ''}` : undefined))
 
   if (kind === 'EXAMEN' || kind === 'FICHA_TRABAJO') {
     children.push(
       studentInfoBox({
-        gradeSection: meta.gradeSection,
+        gradeSection: meta.gradeSection || meta.grade,
         date: meta.date,
         showScore: kind === 'EXAMEN',
       })
@@ -342,6 +352,8 @@ export function buildEditorialDocx(
   const instructionBuffer: string[] = []
   let inTrueFalseSection = false
   let inReadingBlock = false
+  let inRelacionaSection = false
+  let pendingMatchingPrompt: string | null = null
 
   const flushInstructions = () => {
     if (instructionBuffer.length > 0) {
@@ -410,13 +422,19 @@ export function buildEditorialDocx(
       i = endIdx
       if (headers.length > 0) {
         const isStudentMetaTable =
-          headers.some((h) => /APELLIDOS\s+Y\s+NOMBRES|ESTUDIANTE/i.test(h)) && rows.length <= 2
+          headers.some((h) => /APELLIDOS\s+Y\s+NOMBRES|ESTUDIANTE|DATOS\s+INFORMATIVOS/i.test(h)) && rows.length <= 10
         if (!isStudentMetaTable) {
-          const isRubric =
-            headers.some((h) => /Criterio|Indicador|S[ÍI]|LO\s+LOGR[ÉE]/i.test(h)) ||
-            kind === 'LISTA_COTEJO'
-          children.push(isRubric ? rubricTable(headers, rows) : dataTable(headers, rows))
-          children.push(new Paragraph({ style: DOCX_STYLE_IDS.bodyText, spacing: { before: 0, after: 80 }, children: [] }))
+          if (inRelacionaSection && headers.length === 2) {
+            const promptText = pendingMatchingPrompt || 'Relaciona cada elemento con su correspondencia:'
+            pendingMatchingPrompt = null
+            children.push(...matchingTable(promptText, headers, rows, undefined, false, kind === 'EXAMEN' || kind === 'FICHA_TRABAJO'))
+          } else {
+            const isRubric =
+              headers.some((h) => /Criterio|Indicador|S[ÍI]|LO\s+LOGR[ÉE]/i.test(h)) ||
+              kind === 'LISTA_COTEJO'
+            children.push(isRubric ? rubricTable(headers, rows) : dataTable(headers, rows))
+            children.push(new Paragraph({ style: DOCX_STYLE_IDS.bodyText, spacing: { before: 0, after: 80 }, children: [] }))
+          }
         }
       }
       continue
@@ -439,9 +457,19 @@ export function buildEditorialDocx(
     if (/^#{1,3}\s+/.test(trimmed) || /^[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ]/.test(plain)) {
       inTrueFalseSection = /VERDADERO\s+O\s+FALSO/i.test(plain)
       inReadingBlock = /LECTURA|TEXTO\s+\d+|COMPRENSI[ÓO]N\s+LECTORA/i.test(plain)
+      inRelacionaSection = /RELACIONA|EMPAREJA|CORRESPONDENCIA/i.test(plain)
+      pendingMatchingPrompt = null
       const scoreMatch = plain.match(/\(([^)]*(?:punto|pto|pts)[^)]*)\)\s*$/i)
       const cleanSec = scoreMatch ? plain.replace(scoreMatch[0], '').trim() : plain
       children.push(sectionHeader(cleanSec, scoreMatch ? scoreMatch[1] : undefined))
+      if (
+        figCursor < figures.length &&
+        /(?:red\s*tr[oó]fica|cadena\s*alimentaria|ecosistema)/i.test(cleanSec) &&
+        !lines.slice(i + 1, i + 6).some((l) => /```svg|<svg|observa/i.test(l))
+      ) {
+        const fig = figures[figCursor++]
+        children.push(...figure(fig.bytes, fig.type, fig.widthPx, fig.heightPx, figCursor, fig.title, fig.source))
+      }
       continue
     }
 
@@ -480,6 +508,21 @@ export function buildEditorialDocx(
           collectedOptions.push(nxtPlain)
           j++
           continue
+        }
+        // Si hay una línea intermedia (ej. "Algas -> camarones -> pejerrey -> nutria") antes de "a) ...", absorberla al enunciado
+        if (
+          collectedOptions.length === 0 &&
+          !collectedTable &&
+          !isTF &&
+          !/^(?:\d{1,2}[.)]\s+|#{1,3}\s+|[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ]|Justificaci[oó]n\s*:|Rpta\s*:|_{4,})/i.test(nxtPlain)
+        ) {
+          let look = j + 1
+          while (look < lines.length && !lines[look].trim()) look++
+          if (look < lines.length && /^[a-eA-E][.)]\s+/.test(lines[look].replace(/\*{1,3}/g, '').trim())) {
+            statement = `${statement}\n${nxtPlain}`
+            j++
+            continue
+          }
         }
         if (/^(?:Justificaci[oó]n\s*:|Rpta\s*:|_{4,}|\.{5,})/i.test(nxtPlain)) {
           openLines++
@@ -570,6 +613,12 @@ export function buildEditorialDocx(
       }
     }
 
+    // Consigna de Relaciona previa a una tabla Markdown
+    if (inRelacionaSection && i + 1 < lines.length && (lines[i + 1].trim().startsWith('|') || (i + 2 < lines.length && !lines[i + 1].trim() && lines[i + 2].trim().startsWith('|')))) {
+      pendingMatchingPrompt = plain
+      continue
+    }
+
     // Párrafo normal de lectura, cuerpo o clave de solucionario
     const isLongReading = inReadingBlock && plain.length > 180
     const isSolutionKeyLine = kind === 'SOLUCIONARIO' && /^\d{1,2}[.)]\s+/.test(plain)
@@ -585,6 +634,13 @@ export function buildEditorialDocx(
         children: buildRuns(trimmed),
       })
     )
+    if (
+      figCursor < figures.length &&
+      /(?:observa\s+(?:el\s+siguiente|la\s+siguiente|el\s+gr[aá]fico|la\s+figura|el\s+esquema)|red\s*tr[oó]fica)/i.test(plain)
+    ) {
+      const fig = figures[figCursor++]
+      children.push(...figure(fig.bytes, fig.type, fig.widthPx, fig.heightPx, figCursor, fig.title, fig.source))
+    }
   }
 
   if (inInstructions) flushInstructions()

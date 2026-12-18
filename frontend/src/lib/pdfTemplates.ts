@@ -4,6 +4,7 @@ import {
   cleanEditorialMarkdown,
   docKindLabel,
   EditorialMeta,
+  EmbeddedFigureAsset,
   splitExamAndTeacherMaterial,
 } from './docxTemplates'
 
@@ -28,11 +29,15 @@ function cleanPdfText(raw: string): string {
     .replace(/\*([^*]+)\*/g, '$1')
     .replace(/__([^_]+)__/g, '$1')
     .replace(/`([^`]+)`/g, '$1')
+    .replace(/\u2192/g, ' -> ')
+    .replace(/\u2190/g, ' <- ')
+    .replace(/\u2194/g, ' <-> ')
     .replace(/\u2610/g, '[ ]')
     .replace(/[\u2018\u2019]/g, "'")
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/\u2013|\u2014/g, '-')
     .replace(/\u00A0/g, ' ')
+    .replace(/\s{2,}/g, ' ')
     .replace(/[\u{1F300}-\u{1FAFF}]/gu, '')
     .trim()
 }
@@ -78,7 +83,8 @@ export function buildStudentExamPdf(
   pdf: jsPDF,
   rawContent: string,
   meta: EditorialMeta,
-  docTitle?: string
+  docTitle?: string,
+  figures: EmbeddedFigureAsset[] = []
 ): void {
   const { studentContent } = splitExamAndTeacherMaterial(cleanEditorialMarkdown(rawContent))
   const lines = studentContent.split('\n')
@@ -109,9 +115,16 @@ export function buildStudentExamPdf(
 
   // 1. Título principal (16 pt bold navy) + subtítulo (11 pt grayMedium)
   const rawTitle = docTitle || meta.title
-  const effectiveTitle =
-    rawTitle && !/planificaci[oó]n\s+curricular/i.test(rawTitle)
-      ? cleanPdfText(rawTitle)
+  const isGenericTitle =
+    !rawTitle ||
+    /^(?:documento[_\s]+pedag[oó]gico(?:[_\s]+cneb)?|planificaci[oó]n\s+curricular)(?:[_\s]+\d+)?$/i.test(
+      rawTitle.trim()
+    )
+  const headingMatch = studentContent.match(/^\s*(?:#{1,3}\s*)?((?:EXAMEN|EVALUACI[ÓO]N|PR[AÁ]CTICA|FICHA)[^\n]{3,90})/im)
+  const effectiveTitle = !isGenericTitle
+    ? cleanPdfText(rawTitle!)
+    : headingMatch
+      ? cleanPdfText(headingMatch[1])
       : docKindLabel('EXAMEN')
 
   pdf.setFont('helvetica', 'bold')
@@ -282,9 +295,114 @@ export function buildStudentExamPdf(
   }
 
   let qNum = 0
+  let figCursor = 0
   let inInstructions = false
   const instructionBuffer: string[] = []
   let inTrueFalseSection = false
+  let inRelacionaSection = false
+  let pendingMatchingPrompt: string | null = null
+
+  const renderFigureAsset = (fig: EmbeddedFigureAsset) => {
+    if (!fig.dataUrl) return
+    const maxW = 145 // ~14.5 cm centrada
+    const ratio = fig.heightPx > 0 && fig.widthPx > 0 ? fig.heightPx / fig.widthPx : 0.56
+    const drawW = maxW
+    const drawH = Math.min(115, drawW * ratio)
+    ensureSpace(drawH + 16)
+    const xPos = marginLeft + (usableW - drawW) / 2
+    pdf.addImage(fig.dataUrl, 'PNG', xPos, y, drawW, drawH)
+    y += drawH + 3
+    pdf.setFont('helvetica', 'italic')
+    pdf.setFontSize(9)
+    pdf.setTextColor(...C_GRAY_MED)
+    const capLines = pdf.splitTextToSize(
+      cleanPdfText(`Figura ${figCursor}. ${fig.title.replace(/\.+$/, '')}. Fuente: ${fig.source.replace(/\.+$/, '')}.`),
+      usableW
+    )
+    pdf.text(capLines, marginLeft + usableW / 2, y + 3, { align: 'center' })
+    y += capLines.length * lineHeightMm(9, 1.2) + 5
+  }
+
+  const renderMatchingRows = (consigna: string | null, rows: string[][]) => {
+    const lh = lineHeightMm(11, 1.5)
+    const optIndent = 14
+    const colLeftW = (usableW - optIndent) * 0.44
+    const colRightW = usableW - optIndent - colLeftW
+    const estH = (consigna ? 8 : 0) + rows.length * (lh + 1.5) + 6
+    ensureSpace(estH)
+
+    if (consigna) {
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(11)
+      pdf.setTextColor(...C_BLACK)
+      const cLines = pdf.splitTextToSize(cleanPdfText(consigna), usableW)
+      pdf.text(cLines, marginLeft, y + 4)
+      y += cLines.length * lh + 2.5
+    }
+
+    rows.forEach((r, idx) => {
+      const leftRaw = (r[0] || '').trim()
+      const rightRaw = (r[1] || '').trim()
+      const leftLabel = /^\d+[.)]\s+/.test(leftRaw) ? leftRaw : `${idx + 1}. ${leftRaw}`
+      const letter = String.fromCharCode(97 + idx)
+      const rightText = /^[a-zA-Z][.)]\s+/.test(rightRaw) ? `(     )  ${rightRaw}` : `(     )  ${letter}) ${rightRaw}`
+
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(11)
+      const lLines = pdf.splitTextToSize(leftLabel, colLeftW - 3)
+      pdf.setFont('helvetica', 'normal')
+      const rLines = pdf.splitTextToSize(rightText, colRightW)
+      const rowLines = Math.max(lLines.length, rLines.length)
+
+      pdf.setFont('helvetica', 'bold')
+      pdf.text(lLines, marginLeft + optIndent, y + 4)
+      pdf.setFont('helvetica', 'normal')
+      pdf.text(rLines, marginLeft + optIndent + colLeftW, y + 4)
+      y += rowLines * lh + 1.5
+    })
+    y += 4
+  }
+
+  const renderGenericPdfTable = (headers: string[], rows: string[][]) => {
+    if (headers.length === 0) return
+    const colW = usableW / headers.length
+    const lh = lineHeightMm(10, 1.25)
+    ensureSpace(14 + Math.min(rows.length, 3) * 8)
+
+    // Header azul marino
+    pdf.setFillColor(...C_NAVY)
+    pdf.setDrawColor(...C_BORDER)
+    pdf.setLineWidth(0.25)
+    const hdrWrapped = headers.map((h) => pdf.splitTextToSize(h, colW - 4))
+    const hdrH = Math.max(...hdrWrapped.map((a) => a.length)) * lh + 4
+    headers.forEach((_, ci) => {
+      pdf.rect(marginLeft + ci * colW, y, colW, hdrH, 'FD')
+    })
+    pdf.setFont('helvetica', 'bold')
+    pdf.setFontSize(10)
+    pdf.setTextColor(...C_WHITE)
+    hdrWrapped.forEach((linesArr, ci) => {
+      pdf.text(linesArr, marginLeft + ci * colW + 2, y + 4.8)
+    })
+    y += hdrH
+
+    pdf.setFont('helvetica', 'normal')
+    pdf.setTextColor(...C_BLACK)
+    for (const row of rows) {
+      const cellsWrapped = headers.map((_, ci) => pdf.splitTextToSize(row[ci] || '', colW - 4))
+      const rowHCell = Math.max(...cellsWrapped.map((a) => a.length)) * lh + 4
+      ensureSpace(rowHCell + 2)
+      headers.forEach((_, ci) => {
+        pdf.setDrawColor(...C_BORDER)
+        pdf.rect(marginLeft + ci * colW, y, colW, rowHCell, 'S')
+      })
+      cellsWrapped.forEach((linesArr, ci) => {
+        pdf.text(linesArr, marginLeft + ci * colW + 2, y + 4.8)
+      })
+      y += rowHCell
+    }
+    y += 4
+  }
 
   const flushInstructions = () => {
     if (instructionBuffer.length > 0) {
@@ -341,18 +459,53 @@ export function buildStudentExamPdf(
       }
     }
 
-    // Saltar SVG en PDF (manejado por PNG si existiera, nunca texto crudo)
+    // Tablas Markdown en PDF (nunca imprimir pipes | crudos)
+    if (trimmed.startsWith('|')) {
+      const { headers, rows, endIdx } = parseMarkdownTable(lines, i)
+      i = endIdx
+      if (headers.length > 0) {
+        const isStudentMetaTable =
+          headers.some((h) => /APELLIDOS\s+Y\s+NOMBRES|ESTUDIANTE|DATOS\s+INFORMATIVOS/i.test(h)) && rows.length <= 10
+        if (!isStudentMetaTable) {
+          if (inRelacionaSection && headers.length === 2) {
+            const pText = pendingMatchingPrompt
+            pendingMatchingPrompt = null
+            renderMatchingRows(pText, rows)
+          } else {
+            renderGenericPdfTable(headers, rows)
+          }
+        }
+      }
+      continue
+    }
+
+    // Bloques SVG -> insertar PNG generado
     if (/^```svg\b|^<svg\b/i.test(trimmed)) {
       while (i + 1 < lines.length && !/```|<\/svg>/i.test(lines[i])) i++
+      const fig = figures[figCursor]
+      if (fig) {
+        figCursor++
+        renderFigureAsset(fig)
+      }
       continue
     }
 
     // Secciones (I., II., ### ...)
     if (/^#{1,3}\s+/.test(trimmed) || /^[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ]/.test(plain)) {
       inTrueFalseSection = /VERDADERO\s+O\s+FALSO/i.test(plain)
+      inRelacionaSection = /RELACIONA|EMPAREJA|CORRESPONDENCIA/i.test(plain)
+      pendingMatchingPrompt = null
       const scoreMatch = plain.match(/\(([^)]*(?:punto|pto|pts)[^)]*)\)\s*$/i)
       const cleanSec = scoreMatch ? plain.replace(scoreMatch[0], '').trim() : plain
       renderSectionHeader(cleanSec, scoreMatch ? scoreMatch[1] : undefined)
+      if (
+        figCursor < figures.length &&
+        /(?:red\s*tr[oó]fica|cadena\s*alimentaria|ecosistema)/i.test(cleanSec) &&
+        !lines.slice(i + 1, i + 6).some((l) => /```svg|<svg|observa/i.test(l))
+      ) {
+        const fig = figures[figCursor++]
+        renderFigureAsset(fig)
+      }
       continue
     }
 
@@ -393,6 +546,7 @@ export function buildStudentExamPdf(
         /\(\s*\)\s*(?:Justificaci[oó]n\s*:.*)?$/i.test(statement)
       let openLines = /Justificaci[oó]n\s*:/i.test(statement) ? 1 : 0
       statement = statement
+        .replace(/^\(\s*\)\s*/, '')
         .replace(/\(\s*\)\s*(?:Justificaci[oó]n\s*:[\s_.]*)?$/i, '')
         .replace(/\s*Justificaci[oó]n\s*:[\s_.]*$/i, '')
         .trim()
@@ -414,6 +568,21 @@ export function buildStudentExamPdf(
           collectedOptions.push(nxtPlain)
           j++
           continue
+        }
+        // Absorber línea intermedia (ej. "Algas -> camarones -> pejerrey -> nutria") antes de "a) ..."
+        if (
+          collectedOptions.length === 0 &&
+          !collectedTable &&
+          !isTF &&
+          !/^(?:\d{1,2}[.)]\s+|#{1,3}\s+|[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ]|Justificaci[oó]n\s*:|Rpta\s*:|_{4,})/i.test(nxtPlain)
+        ) {
+          let look = j + 1
+          while (look < lines.length && !lines[look].trim()) look++
+          if (look < lines.length && /^[a-eA-E][.)]\s+/.test(cleanPdfText(lines[look]))) {
+            statement = `${statement}\n${nxtPlain}`
+            j++
+            continue
+          }
         }
         if (/^(?:Justificaci[oó]n\s*:|Rpta\s*:|_{4,}|\.{5,})/i.test(nxtPlain)) {
           openLines++
@@ -564,6 +733,17 @@ export function buildStudentExamPdf(
       continue
     }
 
+    // Consigna de Relaciona previa a una tabla Markdown
+    if (
+      inRelacionaSection &&
+      i + 1 < lines.length &&
+      (lines[i + 1].trim().startsWith('|') ||
+        (i + 2 < lines.length && !lines[i + 1].trim() && lines[i + 2].trim().startsWith('|')))
+    ) {
+      pendingMatchingPrompt = plain
+      continue
+    }
+
     // Párrafo normal
     pdf.setFont('helvetica', 'normal')
     pdf.setFontSize(11)
@@ -573,6 +753,13 @@ export function buildStudentExamPdf(
     ensureSpace(pLines.length * lh + 2)
     pdf.text(pLines, marginLeft, y + 4)
     y += pLines.length * lh + 2
+    if (
+      figCursor < figures.length &&
+      /(?:observa\s+(?:el\s+siguiente|la\s+siguiente|el\s+gr[aá]fico|la\s+figura|el\s+esquema)|red\s*tr[oó]fica)/i.test(plain)
+    ) {
+      const fig = figures[figCursor++]
+      renderFigureAsset(fig)
+    }
   }
 
   if (inInstructions) flushInstructions()

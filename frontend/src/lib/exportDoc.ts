@@ -49,6 +49,7 @@ import {
   detectEditorialDocKind,
   docKindLabel,
   EditorialMeta,
+  EmbeddedFigureAsset,
 } from './docxTemplates'
 import { buildStudentExamPdf } from './pdfTemplates'
 
@@ -4582,6 +4583,47 @@ export async function downloadTeacherSolutionDocx(
   URL.revokeObjectURL(url)
 }
 
+async function extractExamFigureAssets(content: string): Promise<EmbeddedFigureAsset[]> {
+  const assets: EmbeddedFigureAsset[] = []
+  const svgMatches = Array.from(content.matchAll(/<svg\b[\s\S]*?<\/svg>/gi))
+
+  for (const m of svgMatches) {
+    const pngRes = await svgToHighResPngBuffer(m[0], 1200, 680)
+    if (pngRes) {
+      assets.push({
+        bytes: pngRes.buffer,
+        dataUrl: pngRes.dataUrl,
+        type: 'png',
+        widthPx: 1200,
+        heightPx: 680,
+        title: 'Esquema gráfico de la pregunta',
+        source: 'Elaboración propia con fines pedagógicos (CNEB).',
+      })
+    }
+  }
+
+  // Si no había <svg> inline, sintetizar automáticamente diagrama si la pregunta lo solicita (ej. Red Trófica)
+  if (assets.length === 0) {
+    const synth = synthesizeDiagramSvg(content, '')
+    if (synth) {
+      const pngRes = await svgToHighResPngBuffer(synth, 1200, 680)
+      if (pngRes) {
+        assets.push({
+          bytes: pngRes.buffer,
+          dataUrl: pngRes.dataUrl,
+          type: 'png',
+          widthPx: 1200,
+          heightPx: 680,
+          title: 'Representación gráfica del tema evaluado',
+          source: 'Elaboración propia con fines pedagógicos (CNEB).',
+        })
+      }
+    }
+  }
+
+  return assets
+}
+
 export async function downloadWordDoc(
   filename: string,
   content: string,
@@ -4597,15 +4639,21 @@ export async function downloadWordDoc(
     const letterhead = getSavedLetterhead()
     const schoolName = letterhead?.firmName || eduMeta.schoolName || ''
     const teacherName = letterhead?.attorneyName || eduMeta.teacherName || ''
+    const figures = await extractExamFigureAssets(content)
 
-    const examDoc = buildStudentExamDocx(content, {
-      title: title || filename || 'Evaluación Escrita',
-      schoolName,
-      teacherName,
-      area: eduMeta.area,
-      grade: eduMeta.grade,
-      year: eduMeta.year,
-    })
+    const examDoc = buildStudentExamDocx(
+      content,
+      {
+        title: title || filename || 'Evaluación Escrita',
+        schoolName,
+        teacherName,
+        area: eduMeta.area,
+        grade: eduMeta.grade,
+        year: eduMeta.year,
+      },
+      title || filename,
+      figures
+    )
     const blob = await Packer.toBlob(examDoc)
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -6183,6 +6231,7 @@ async function buildPdfDocInstance(
     const letterhead = getSavedLetterhead()
     const schoolName = letterhead?.firmName || eduMeta.schoolName || ''
     const teacherName = letterhead?.attorneyName || eduMeta.teacherName || ''
+    const figures = await extractExamFigureAssets(content)
 
     const pdf = new jsPDF({
       orientation: 'portrait',
@@ -6200,7 +6249,8 @@ async function buildPdfDocInstance(
         grade: eduMeta.grade,
         year: eduMeta.year,
       },
-      title || filename
+      title || filename,
+      figures
     )
     return { pdf, downloadFilename }
   }

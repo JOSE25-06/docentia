@@ -882,6 +882,19 @@ export function verifyResponseGrounding(
     penalty += 0.15;
   }
 
+  // 5. Detectar estadísticas o cifras porcentuales atribuidas a instituciones sin respaldo verificable
+  const unverifiedStatRegex =
+    /(?:seg[uú]n\s+(?:la\s+|el\s+)?(?:UNESCO|MINEDU|PUCP|Stanford|Defensor[ií]a\s+del\s+Pueblo|OMS|UNICEF|INEI|Universidad\s+de\s+Lima)\b[^.\n]{0,100}\b\d{1,3}(?:\.\d+)?\s*%|\b(?:UNESCO|MINEDU|PUCP|Stanford|Defensor[ií]a\s+del\s+Pueblo|OMS|UNICEF)\s*(?:\(\s*20\d{2}\s*\)|20\d{2})?[^.\n]{0,60}\b\d{1,3}(?:\.\d+)?\s*%)/gi;
+  const statMatches = Array.from(responseContent.matchAll(unverifiedStatRegex)).filter(
+    (m) => !/\(\s*(?:caso\s+ficticio|ejemplo|referencial)\s*\)/i.test(m[0])
+  );
+  if (statMatches.length > 0) {
+    warnings.push(
+      `Cita estadística no verificada (${statMatches.length}): "${statMatches[0][0].slice(0, 80)}". Rotular como "(caso ficticio)" si es un ejemplo.`
+    );
+    penalty += Math.min(0.6, statMatches.length * 0.35);
+  }
+
   const groundingScore = Math.max(0, Math.round((1 - penalty) * 100) / 100);
   return {
     isGrounded: groundingScore >= 0.7 && warnings.length <= 1,

@@ -26,6 +26,7 @@ import {
   buildDidacticUnitDirective,
   buildCompleteSessionPackDirective,
   buildStandardSessionDirective,
+  buildOfficialExamDirective,
 } from '../lib/sessionPromptDirectives';
 
 import { chatRateLimiter, audioRateLimiter } from '../middleware/rateLimit';
@@ -1357,6 +1358,7 @@ ${
       isCompletePackQuery,
       isSessionQuery,
       isInstrumentQuery,
+      isExamQuery,
       isActivityWorksheetQuery,
       isPracticeQuery,
     } = detectDocumentRequestFlags(latestUserMessage);
@@ -1489,6 +1491,8 @@ DEBES redactar el documento íntegramente estructurado con TABLAS MARKDOWN FORMA
 ⛔ PROHIBICIÓN TOTAL DE BORDES ASCII ART: Usa exclusivamente sintaxis tabular Markdown (| Col 1 | Col 2 |).
 REGLA DE BLOQUE: Envuelve TODO el instrumento de principio a fin dentro de un único bloque \`\`\`document ... \`\`\` para exportación directa a Word y PDF con diseño de tablas oficiales.
 ════════════════════════════════════════════════════════════════\n\n`;
+    } else if (isExamQuery) {
+      PRACTICE_DIRECTIVE = buildOfficialExamDirective();
     } else if (isActivityWorksheetQuery) {
       PRACTICE_DIRECTIVE = `════════════════════════════════════════════════════════════════
 DIRECTIVA SUPREMA — FICHA DE ACTIVIDAD DEL ESTUDIANTE (MATERIAL IMPRIMIBLE CNEB)

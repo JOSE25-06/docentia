@@ -1,0 +1,241 @@
+import { describe, it, expect } from 'vitest'
+import { Packer } from 'docx'
+import { jsPDF } from 'jspdf'
+import {
+  parsePracticeContent,
+  buildPracticeDocxDocument,
+  buildPracticePdfDocument,
+  extractDocumentFromMessage,
+  resolvePedagogicalDocBadge,
+} from '../lib/exportDoc'
+import {
+  cleanEditorialMarkdown,
+  splitExamAndTeacherMaterial,
+  buildStudentExamDocx,
+  buildTeacherSolutionDocx,
+  buildEditorialDocx,
+} from '../lib/docxTemplates'
+
+describe('Frontend Document Parsing, Word (.docx) & PDF (.pdf) Export Verification', () => {
+  it('excludes teacher recommendations, time estimates, and theory bullets from exam questions while preserving reading passages', () => {
+    const rawPractice = `PRÁCTICA DIRIGIDA DE COMUNICACIÓN: USO DE CONECTORES LÓGICOS
+
+Texto de lectura:
+"El agua es un recurso indispensable para la vida en los Andes peruanos. Por un lado, permite la agricultura familiar; sin embargo, el retroceso glaciar amenaza su disponibilidad."
+
+1. Conectores de ADICIÓN (suman ideas): y, además, también, asimismo
+2. Conectores de CONTRASTE (oponen ideas): pero, sin embargo, no obstante
+3. Conectores de CAUSA-CONSECUENCIA: porque, por tanto, así que II. EJERCICIOS PRÁCTICOS:
+
+1. Según el texto leído, ¿qué conector introduce una oposición de ideas?
+a) Por un lado
+b) Sin embargo
+c) Además
+d) Porque
+
+2. Completa la oración: "Las tareas requieren disciplina, _______ nos ayudan a consolidar lo aprendido."
+a) aunque
+b) además
+c) sin embargo
+d) pero
+
+3. Redacta un argumento breve a favor del cuidado del agua empleando dos conectores distintos. (Respuestas variables, verificar: uso correcto de conectores + coherencia) RECOMENDACIONES PEDAGÓGICAS:
+1. Tiempo estimado: 45 minutos
+2. Dificultad progresiva: Básico (ej. 1) -> Intermedio (ej. 2) -> Avanzado (ej. 3)
+3. Para estudiantes con dificultades: Proporcionar banco de conectores impreso
+4. Instrumento de evaluación sugerido: Lista de cotejo con 3 criterios
+
+CLAVE DE RESPUESTAS: 1-b | 2-b`
+
+    const parsed = parsePracticeContent(rawPractice)
+
+    // Reading text before Question 1 must NOT be lost
+    expect(parsed.preContent.join(' ')).toContain('El agua es un recurso indispensable')
+
+    // Only real student exercises (1, 2, 3) should be in exercises — NEVER "Tiempo estimado: 45 minutos"
+    expect(parsed.exercises).toHaveLength(3)
+    expect(parsed.exercises.some((e) => /Tiempo estimado/i.test(e.statement))).toBe(false)
+    expect(parsed.exercises.some((e) => /Dificultad progresiva/i.test(e.statement))).toBe(false)
+    expect(parsed.exercises.some((e) => /Conectores de ADICIÓN/i.test(e.statement))).toBe(false)
+    expect(parsed.exercises[0].options).toHaveLength(4)
+    expect(parsed.answerKey).toContain('1-b | 2-b')
+  })
+
+  it('generates a valid OpenXML Word (.docx) binary containing student header, reading text, and exercises', async () => {
+    const parsed = parsePracticeContent(`# PRÁCTICA CALIFICADA: COMPRENSIÓN LECTORA
+Lectura breve: La biodiversidad amazónica alberga miles de especies únicas.
+
+1. ¿Qué destaca la lectura sobre la Amazonía?
+a) Su clima frío
+b) Su biodiversidad única
+c) Su falta de ríos
+d) Su relieve desértico
+
+2. Explica por qué debemos conservar la Amazonía peruana.
+
+CLAVE DE RESPUESTAS: 1-b`)
+
+    const doc = buildPracticeDocxDocument(
+      parsed,
+      {
+        schoolName: 'I.E. Emblemática Nuestra Señora de Guadalupe',
+        gradeSection: '2° "A" Secundaria',
+        teacherName: 'Prof. Carmen Rojas',
+        area: 'Comunicación',
+      },
+      'Practica_Comunicacion',
+      '2col'
+    )
+
+    const buffer = await Packer.toBuffer(doc)
+    // Valid ZIP/DOCX PK header (0x50 0x4B)
+    expect(buffer.byteLength).toBeGreaterThan(2000)
+    expect(buffer[0]).toBe(0x50)
+    expect(buffer[1]).toBe(0x4b)
+  })
+
+  it('generates a valid A4 PDF (.pdf) binary without crashing or clipping long headers and badges', () => {
+    const parsed = parsePracticeContent(`# PRÁCTICA DIRIGIDA DE COMUNICACIÓN: CONECTORES Y COHESIÓN
+Texto base: La lectura crítica fortalece la ciudadanía democrática en la escuela.
+
+1. ¿Qué fortalece la lectura crítica según el enunciado?
+a) La memoria mecánica
+b) La ciudadanía democrática
+c) El aislamiento
+d) La improvisación
+
+2. Escribe un ejemplo con conector causal.
+
+CLAVE DE RESPUESTAS: 1-b`)
+
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+    buildPracticePdfDocument(
+      pdf,
+      parsed,
+      {
+        schoolName: 'Institución Educativa Emblemática Gran Unidad Escolar Mariano Melgar de Breña',
+        gradeSection: '5° "B" - EDUCACIÓN SECUNDARIA JORNADA ESCOLAR COMPLETA',
+        teacherName: 'Prof. Valentino',
+        area: 'Desarrollo Personal, Ciudadanía y Cívica (DPCC)',
+      },
+      'Evaluacion_DPCC',
+      '2col'
+    )
+
+    const rawPdf = pdf.output()
+    expect(rawPdf.startsWith('%PDF-')).toBe(true)
+    expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(1)
+  })
+
+  it('recognizes official Exam, Diagnostic Evaluation, Rubric, Unit, and Session badges accurately', () => {
+    expect(resolvePedagogicalDocBadge('# EVALUACIÓN DIAGNÓSTICA DE MATEMÁTICA\n...', 'Evaluación Diagnóstica')).toBe(
+      'EVALUACIÓN DIAGNÓSTICA'
+    )
+    expect(resolvePedagogicalDocBadge('# EXAMEN BIMESTRAL DE COMUNICACIÓN\n...', 'Examen Bimestral')).toBe(
+      'EXAMEN DEL ESTUDIANTE'
+    )
+    expect(
+      resolvePedagogicalDocBadge(
+        '# SESIÓN DE APRENDIZAJE N° 04\nI. DATOS INFORMATIVOS\n...\nANEXO 2: LISTA DE COTEJO\n| Criterio | Sí | No |',
+        'Sesión de Aprendizaje'
+      )
+    ).toBe('SESIÓN DE APRENDIZAJE')
+    expect(resolvePedagogicalDocBadge('# PRÁCTICA CALIFICADA N° 2\n...', 'Práctica Calificada')).toBe(
+      'PRÁCTICA CALIFICADA'
+    )
+
+    const extracted = extractDocumentFromMessage(
+      'Aquí tienes tu evaluación:\n```document\n# EXAMEN BIMESTRAL DE CIENCIA Y TECNOLOGÍA\n| Estudiante: _____ | Nota: ___ |\n|---|---|\n1. Pregunta uno\n```'
+    )
+    expect(extracted.document).not.toBeNull()
+    expect(extracted.document?.type).toBe('EVALUACIÓN ESCRITA CNEB')
+  })
+
+  it('sanitizes markdown/chat leaks and separates student exam from teacher answer key & matrix', async () => {
+    const rawExam = `# EXAMEN BIMESTRAL DE COMUNICACIÓN (20 puntos)
+Duración: 45 minutos | Puntaje total: 20 puntos
+
+MATRIZ DE ESPECIFICACIONES
+| Competencia | Capacidad | Ítems | Puntaje |
+|---|---|---|---|
+| Lee diversos tipos de textos | Obtiene información | 1-2 | 4 pts |
+
+I. COMPRENSIÓN LECTORA (10 pts)
+[Texto de 387 palabras con estructura argumentativa clara]
+1. ¿Cuál es el tema central? (5 pts)
+a) Opción A
+b) Opción B
+c) Opción C
+d) Opción D
+
+2. Marca VERDERO O FALSO según corresponda: (5 pts)
+[ ] La idea principal está explícita.
+
+---
+TIPO ()
+| [ ] Estadística | [ ] Hecho |
+
+SOLUCIONARIO Y CLAVE DE RESPUESTAS:
+1. b (2 pts)
+2. V (2 pts)
+
+¿Necesitas ajustar el nivel de complejidad o prefieres agregar una sección de vocabulario clave?
+Versión imprimible optimizada: diseño a 1 columna, tipografía Arial 11pt.
+Material desarrollado bajo licencia Creative Commons BY-NC-SA 4.0 - MINEDU Perú
+Docente: Administrador Principal`
+
+    const cleaned = cleanEditorialMarkdown(rawExam)
+    expect(cleaned).not.toContain('¿Necesitas')
+    expect(cleaned).not.toContain('Versión imprimible')
+    expect(cleaned).not.toContain('[Texto de 387')
+    expect(cleaned).not.toContain('Creative Commons')
+    expect(cleaned).not.toContain('Administrador Principal')
+    expect(cleaned).not.toContain('VERDERO O FALSO')
+    expect(cleaned).not.toContain('TIPO ()')
+    expect(cleaned).not.toContain('[ ]')
+    expect(cleaned).not.toMatch(/^\s*---+\s*$/m)
+    expect(cleaned).toContain('VERDADERO O FALSO')
+    expect(cleaned).toContain('☐')
+
+    const split = splitExamAndTeacherMaterial(rawExam)
+    expect(split.studentContent).not.toContain('MATRIZ DE ESPECIFICACIONES')
+    expect(split.studentContent).not.toContain('SOLUCIONARIO Y CLAVE DE RESPUESTAS')
+    expect(split.teacherContent).toContain('MATRIZ DE ESPECIFICACIONES')
+    expect(split.teacherContent).toContain('SOLUCIONARIO')
+
+    const studentDoc = buildStudentExamDocx(rawExam, {
+      title: 'Examen Bimestral de Comunicación',
+      schoolName: 'I.E. Emblemática Mariano Melgar',
+      teacherName: 'Prof. Valentino',
+      area: 'Comunicación',
+      grade: '3° Secundaria',
+      year: '2026',
+    })
+    const studentBuf = await Packer.toBuffer(studentDoc)
+    expect(studentBuf.byteLength).toBeGreaterThan(2000)
+
+    const teacherDoc = buildTeacherSolutionDocx(rawExam, {
+      title: 'Solucionario - Examen Bimestral de Comunicación',
+      schoolName: 'I.E. Emblemática Mariano Melgar',
+      teacherName: 'Prof. Valentino',
+      area: 'Comunicación',
+      grade: '3° Secundaria',
+      year: '2026',
+    })
+    const teacherBuf = await Packer.toBuffer(teacherDoc)
+    expect(teacherBuf.byteLength).toBeGreaterThan(2000)
+
+    const sessionDoc = buildEditorialDocx(
+      '# SESIÓN DE APRENDIZAJE: Redes tróficas\n\n## I. DATOS INFORMATIVOS\n| Campo | Detalle |\n|---|---|\n| Área | Ciencia y Tecnología |\n\n## II. SECUENCIA DIDÁCTICA\n1. Inicio (15 min): Observación del ecosistema marino.',
+      {
+        title: 'Sesión de Aprendizaje: Redes tróficas',
+        schoolName: '',
+        teacherName: '',
+        area: 'Ciencia y Tecnología',
+        grade: '2° Secundaria',
+      }
+    )
+    const sessionBuf = await Packer.toBuffer(sessionDoc)
+    expect(sessionBuf.byteLength).toBeGreaterThan(2000)
+  })
+})

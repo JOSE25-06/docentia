@@ -118,8 +118,35 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
     const reader = new FileReader()
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setSchoolLogo(reader.result)
-        toast.success('Insignia cargada correctamente.')
+        const rawDataUrl = reader.result
+        const img = new Image()
+        img.onload = () => {
+          try {
+            const MAX_DIM = 200
+            const scale = Math.min(1, MAX_DIM / Math.max(img.width || 1, img.height || 1))
+            const targetW = Math.max(1, Math.round(img.width * scale))
+            const targetH = Math.max(1, Math.round(img.height * scale))
+            const canvas = document.createElement('canvas')
+            canvas.width = targetW
+            canvas.height = targetH
+            const ctx = canvas.getContext('2d')
+            if (ctx) {
+              ctx.clearRect(0, 0, targetW, targetH)
+              ctx.drawImage(img, 0, 0, targetW, targetH)
+              const compressed = canvas.toDataURL('image/png')
+              setSchoolLogo(compressed)
+              toast.success('Insignia optimizada y vinculada correctamente.')
+              return
+            }
+          } catch {}
+          setSchoolLogo(rawDataUrl)
+          toast.success('Insignia cargada correctamente.')
+        }
+        img.onerror = () => {
+          setSchoolLogo(rawDataUrl)
+          toast.success('Insignia cargada correctamente.')
+        }
+        img.src = rawDataUrl
       }
     }
     reader.readAsDataURL(file)
@@ -241,7 +268,7 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
           className="relative w-full max-w-2xl sm:max-w-3xl bg-white rounded-3xl shadow-[0_24px_80px_rgba(7,23,57,0.22)] border border-slate-200 overflow-hidden z-10 flex flex-col max-h-[92vh] text-[#0F172A]"
         >
           {/* Header */}
-          <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between bg-[#F8FAFC]">
+          <div className="px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-200 flex items-center justify-between bg-[#F8FAFC]">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-[#EFF6FF] border border-blue-200 text-[#1D4ED8] flex items-center justify-center">
                 <User size={20} />
@@ -267,7 +294,7 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
           </div>
 
           {/* Body */}
-          <div className="p-6 overflow-y-auto space-y-6 bg-white">
+          <div className="p-4 sm:p-6 overflow-y-auto space-y-6 bg-white">
             {/* Usage Card */}
             <div className="rounded-2xl border border-blue-200 bg-[#EFF6FF]/65 p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between">
@@ -318,11 +345,13 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#071739] mb-1">
+                  <label htmlFor="modal-profile-name" className="block text-xs font-semibold text-[#071739] mb-1">
                     Nombre Completo
                   </label>
                   <input
+                    id="modal-profile-name"
                     type="text"
+                    maxLength={100}
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Ej. Prof. Valentino"
@@ -331,15 +360,15 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#071739] mb-1">
-                    Correo Electrónico
+                  <label htmlFor="modal-profile-email" className="block text-xs font-semibold text-[#071739] mb-1">
+                    Correo Electrónico (Identificador de acceso)
                   </label>
                   <input
+                    id="modal-profile-email"
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="ejemplo@gmail.com"
-                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs text-[#0F172A] placeholder-slate-400 focus:bg-white focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-600/15 transition-all"
+                    readOnly
+                    className="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-100 text-xs text-slate-500 cursor-not-allowed focus:outline-none"
                   />
                 </div>
 
@@ -388,7 +417,7 @@ export default function UserProfileModal({ isOpen, onClose }: UserProfileModalPr
                     Escudo o Insignia de la I.E. (Word y PDF oficial)
                   </label>
                   {schoolLogo ? (
-                    <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#F8FAFC] border border-blue-200">
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-3.5 p-3 rounded-2xl bg-[#F8FAFC] border border-blue-200">
                       <div className="w-14 h-14 rounded-xl bg-white border border-slate-200 p-1 flex items-center justify-center overflow-hidden shadow-2xs flex-shrink-0">
                         <img src={schoolLogo} alt="Insignia I.E." className="max-w-full max-h-full object-contain" />
                       </div>

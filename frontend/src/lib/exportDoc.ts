@@ -36,6 +36,20 @@ import {
 } from 'docx'
 import { jsPDF } from 'jspdf'
 import { resolveAssetUrl } from './api'
+import {
+  buildDocxNumbering,
+  buildDocxStyles,
+  DESIGN_TOKENS,
+  DOCX_STYLE_IDS,
+} from './designTokens'
+import {
+  buildStudentExamDocx,
+  buildTeacherSolutionDocx,
+  cleanEditorialMarkdown,
+  detectEditorialDocKind,
+  docKindLabel,
+  EditorialMeta,
+} from './docxTemplates'
 
 export interface DocFormatOptions {
   fontFamilyCss?: string
@@ -50,13 +64,13 @@ export interface DocFormatOptions {
 }
 
 export const DEFAULT_LEGAL_FORMAT: DocFormatOptions = {
-  fontFamilyCss: 'Arial, Calibri, "Segoe UI", sans-serif',
-  fontSizePt: 11,
-  lineHeight: 1.25,
-  marginTopCm: 2.5,
-  marginRightCm: 2.5,
-  marginBottomCm: 2.5,
-  marginLeftCm: 2.5,
+  fontFamilyCss: `${DESIGN_TOKENS.fonts.primary}, Arial, sans-serif`,
+  fontSizePt: DESIGN_TOKENS.sizesHalfPt.body / 2,
+  lineHeight: 1.15,
+  marginTopCm: DESIGN_TOKENS.page.marginTopCm,
+  marginRightCm: DESIGN_TOKENS.page.marginRightCm,
+  marginBottomCm: DESIGN_TOKENS.page.marginBottomCm,
+  marginLeftCm: DESIGN_TOKENS.page.marginLeftCm,
 }
 
 export function detectImageRunType(bytes: Uint8Array): 'png' | 'jpg' | 'gif' | 'bmp' {
@@ -678,7 +692,8 @@ export function parseInlineMarkdownToHtml(rawText: string): string {
 // ─── LIMPIEZA DE CARACTERES TERMINALES Y DIBUJO DE CAJAS (ASCII ART / BOX DRAWING) ───
 export function sanitizeTerminalBoxChars(raw: string): string {
   if (!raw) return ''
-  return stripResidualHtmlTags(raw, '<br>')
+  const preCleaned = cleanEditorialMarkdown(raw)
+  return stripResidualHtmlTags(preCleaned, '<br>')
     // Flechas tipográficas a flechas ASCII limpias (evita corrupción en PDF/Word)
     .replace(/[→➔➜➡]/g, ' -> ')
     .replace(/[←⬅]/g, ' <- ')
@@ -688,7 +703,7 @@ export function sanitizeTerminalBoxChars(raw: string): string {
     .replace(/[“”«»]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/[–—]/g, '-')
-    // Caracteres Unicode de dibujo de cajas y bloques decorativos (conserva △ □ ○ ▽ ◇)
+    // Caracteres Unicode de dibujo de cajas y bloques decorativos (conserva △ □ ○ ▽ ◇ ☐)
     .replace(TERMINAL_DECOR_SYMBOLS_REGEX, ' ')
     // Dobles barras o marcos repetitivos
     .replace(/[═=]{3,}/g, '')
@@ -1697,8 +1712,19 @@ export function parseDocumentBlocks(content: string): DocBlock[] {
         lookAheadIdx++
       }
 
-      // Si inmediatamente o tras líneas vacías sigue otro separador de firma
-      if (lookAheadIdx < rawLines.length && /^_{4,}/.test(rawLines[lookAheadIdx].trim())) {
+      const hasRealSignatureLabel = (arr: string[]) =>
+        arr.some((item) =>
+          /^(?:DIRECTORA?|SUBDIRECTOR(?:A)?|DOCENTE(?:\s+DEL\s+[ÁA]REA)?|PROFESOR(?:A)?|FIRMA(?:\s+DEL\s+DOCENTE)?|EL\s+ARRENDADOR|EL\s+ARRENDATARIO|EL\s+DEMANDANTE|EL\s+DEMANDADO|ABOGAD[OA]|REP\.?\s*LEGAL|REPRESENTANTE|DNI|CAL)\b/i.test(
+            item.replace(/[*#_]/g, '').trim()
+          )
+        )
+
+      // Si inmediatamente o tras líneas vacías sigue otro separador de firma Y hay etiquetas reales de firma
+      if (
+        lookAheadIdx < rawLines.length &&
+        /^_{4,}/.test(rawLines[lookAheadIdx].trim()) &&
+        hasRealSignatureLabel(firstBlockLines)
+      ) {
         const secondBlockLines: string[] = []
         lookAheadIdx++ // salta el segundo separador
         while (lookAheadIdx < rawLines.length && secondBlockLines.length < 5) {
@@ -3126,12 +3152,14 @@ export function sanitizePedagogicalBlanks(text: string): string {
 export function parsePracticeContent(content: string): {
   title: string
   topic: string
+  preContent: string[]
   exercises: PracticeExerciseItem[]
   answerKey: string
   postContent: string[]
 } {
   const sanitized = sanitizePedagogicalBlanks(content)
   const lines = sanitized.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n')
+  const preContent: string[] = []
   const exercises: PracticeExerciseItem[] = []
   const postContent: string[] = []
   let answerKey = ''
@@ -3145,7 +3173,19 @@ export function parsePracticeContent(content: string): {
   const levelDividerRegex = /^(?:(?:[IVX]+\.\s*)?(?:EJERCICIOS\s+(?:PR[ÁA]CTICOS|DE\s+APLICACI[ÓO]N)(?:\s*\([^)]+\))?|PREGUNTAS\s+(?:DE\s+APLICACI[ÓO]N|PROPUESTAS)|NIVEL\s+(?:B[ÁA]SICO|INTERMEDIO|AVANZADO|PREUNIVERSITARIO|INICIAL|F[ÁA]CIL|MEDIO|DIF[ÍI]CIL|[IVX]+|\d+)(?:\s*[:\-–].*)?|BLOQUE\s+[IVX0-9]+(?:\s*[:\-–].*)?|PARTE\s+[IVX0-9]+(?:\s*[:\-–].*)?|SECCI[ÓO]N\s+[IVX0-9]+(?:\s*[:\-–].*)?|PROBLEMAS\s+(?:B[ÁA]SICOS|INTERMEDIOS|AVANZADOS|PROPUESTOS)))\s*:?$/i
   const isNonQuestionItem = (stmt: string): boolean => {
     const s = stmt.replace(/\*+/g, '').trim()
-    return /^(?:Tiempo\s+estimado\s*:|Dificultad\s+progresiva\s*:|Para\s+estudiantes\s+con\s+dificultades\s*:|Instrumento\s+de\s+evaluaci[oó]n\s+sugerido\s*:|\(Respuestas\s+variables\b|Conectores\s+de\s+[A-ZÁÉÍÓÚÑ\s-]+\s*\()/i.test(s)
+    return /^(?:Tiempo\s+estimado\s*:|Dificultad\s+progresiva\s*:|Para\s+estudiantes\s+con\s+dificultades\s*:|Instrumento\s+de\s+evaluaci[oó]n\s+sugerido\s*:|\(Respuestas\s+variables\b|Conectores\s+de\s+[A-ZÁÉÍÓÚÑ\s-]+\s*[:(])/i.test(s)
+  }
+  const flushTheoryItemsToPreContentIfNeeded = (headerProbe: string) => {
+    if (
+      /^(?:[IVX]+\.\s*)?(?:EJERCICIOS\s+(?:PR[ÁA]CTICOS|DE\s+APLICACI[ÓO]N)|PREGUNTAS\s+(?:DE\s+APLICACI[ÓO]N|PROPUESTAS))/i.test(headerProbe) &&
+      exercises.length > 0 &&
+      exercises.every((e) => e.options.length === 0)
+    ) {
+      for (const th of exercises) {
+        preContent.push(`• ${th.statement}`)
+      }
+      exercises.length = 0
+    }
   }
 
   const consumeAnswerKeyAt = (startIdx: number): number => {
@@ -3221,21 +3261,25 @@ export function parsePracticeContent(content: string): {
     const line = lines[i].trim()
     if (!line) {
       if (inPostContent) postContent.push('')
+      else if (!currentEx && exercises.length === 0 && preContent.length > 0 && preContent[preContent.length - 1] !== '') {
+        preContent.push('')
+      }
       continue
     }
 
     if (!inPostContent) {
-      if (/^(?:PR[AÁ]CTICA|FICHA)\s+(?:DIRIGIDA|CALIFICADA|DE\s+APLICACI[OÓ]N|DE\s+TRABAJO|PEDAG[OÓ]GICA|ESCOLAR)/i.test(line) ||
-          /^(?:PR[AÁ]CTICA|FICHA)\s*[:–—]/i.test(line) ||
-          /^ACTIVIDADES\s+DE\s+APRENDIZAJE/i.test(line)) {
-        const parts = line.split(/[:–—]\s*/)
+      const cleanTopLine = line.replace(/^(?:#{1,6}\s*|\*{1,3}\s*)/, '').replace(/\*{1,3}\s*$/, '').trim()
+      if (/^(?:PR[AÁ]CTICA|FICHA|EXAMEN|EVALUACI[OÓ]N|PRUEBA)\s+(?:DIRIGIDA|CALIFICADA|DE\s+APLICACI[OÓ]N|DE\s+TRABAJO|PEDAG[OÓ]GICA|ESCOLAR|DIAGN[OÓ]STICA|BIMESTRAL|TRIMESTRAL|ESCRITA)/i.test(cleanTopLine) ||
+          /^(?:PR[AÁ]CTICA|FICHA|EXAMEN|EVALUACI[OÓ]N)\s*[:–—-]/i.test(cleanTopLine) ||
+          /^ACTIVIDADES\s+DE\s+APRENDIZAJE/i.test(cleanTopLine)) {
+        const parts = cleanTopLine.split(/\s*[:–—-]\s*/)
         title = parts[0].trim()
-        if (parts[1]) topic = parts[1].trim()
+        if (parts[1]) topic = parts.slice(1).join(' - ').trim()
         continue
       }
 
-      if (/^TEMA\s*:\s*(.*)$/i.test(line)) {
-        const tm = line.match(/^TEMA\s*:\s*(.*)$/i)
+      if (/^TEMA\s*:\s*(.*)$/i.test(cleanTopLine)) {
+        const tm = cleanTopLine.match(/^TEMA\s*:\s*(.*)$/i)
         if (tm && tm[1]) topic = tm[1].trim()
         continue
       }
@@ -3272,6 +3316,11 @@ export function parsePracticeContent(content: string): {
       }
 
       if (isLevelDividerHeader) {
+        if (currentEx) {
+          exercises.push(currentEx)
+          currentEx = null
+        }
+        flushTheoryItemsToPreContentIfNeeded(cleanHeaderProbe)
         continue
       }
 
@@ -3300,7 +3349,13 @@ export function parsePracticeContent(content: string): {
             inPostContent = true
             postContent.push(tailStr)
             continue
-          } else if (!/^(?:II\.\s*EJERCICIOS)/i.test(tailStr)) {
+          } else if (/^(?:II\.\s*EJERCICIOS)/i.test(tailStr)) {
+            if (!isNonQuestionItem(statement) && statement.length > 0) {
+              preContent.push(`• ${cleanAllResidualCodeFences(statement)}`)
+            }
+            flushTheoryItemsToPreContentIfNeeded(tailStr)
+            continue
+          } else {
             postContent.push(tailStr)
           }
         }
@@ -3418,6 +3473,16 @@ export function parsePracticeContent(content: string): {
           }
           currentEx.statement += ' ' + line
         }
+      } else if (exercises.length === 0) {
+        // Preservar textos de lectura previa, casos o propósito antes de la pregunta 1,
+        // omitiendo metadatos institucionales que ya van en el membrete superior.
+        const plainPre = line.replace(/^(?:[-•*#]+\s*)/, '').replace(/\*{1,3}/g, '').trim()
+        const isRedundantMeta =
+          /^(?:Instituci[oó]n\s+Educativa|I\.?E\.?|Docente(?:\s+Responsable)?|Profesor(?:a|\(a\))?|Grado(?:\s+y\s+Secci[oó]n)?|[ÁA]rea(?:\s+Curricular)?|Fecha|A[ñn]o\s+Lectivo|Apellidos\s+y\s+Nombres|Estudiante|Alumno|Instrucciones|Indicaciones(?:\s+generales)?)\s*:/i.test(plainPre) ||
+          (/^\|.*\|$/.test(line) && /(?:Instituci[oó]n\s+Educativa|Apellidos\s+y\s+Nombres|DATOS\s+INFORMATIVOS|Grado\s+y\s+Secci[oó]n)/i.test(line))
+        if (!isRedundantMeta && plainPre.length > 0) {
+          preContent.push(cleanAllResidualCodeFences(line))
+        }
       }
     } else {
       if (/^(?:#{1,6}\s*|\*{1,3}\s*)?CLAVE\s+DE\s+RESPUESTAS\b/i.test(line)) {
@@ -3431,8 +3496,11 @@ export function parsePracticeContent(content: string): {
   }
 
   if (currentEx) exercises.push(currentEx)
+  while (preContent.length > 0 && !preContent[preContent.length - 1].trim()) {
+    preContent.pop()
+  }
 
-  return { title, topic, exercises, answerKey, postContent }
+  return { title, topic, preContent, exercises, answerKey, postContent }
 }
 
 export function resolvePracticeLayout(
@@ -3630,6 +3698,56 @@ export function synthesizeDiagramSvg(diagramDesc: string, statementContext = '')
 </svg>`
   }
 
+  // E. Red Trófica / Cadena Alimentaria (fondo blanco opaco, nodos con texto contenido, flechas con origen y destino)
+  if (/(?:red\s*tr[oó]fica|cadena\s*alimentaria|ecosistema\s*marino|fitoplancton|anchoveta|productores|descomponedores)/i.test(combined)) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <rect x="0" y="0" width="640" height="360" fill="#FFFFFF"/>
+  <defs>
+    <marker id="trophic-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#1F3864"/>
+    </marker>
+  </defs>
+  <text x="320" y="24" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="14" font-weight="bold" fill="#1F3864">RED TRÓFICA DEL ECOSISTEMA MARINO PERUANO</text>
+
+  <!-- Nivel 4: Consumidor Terciario / Tope -->
+  <rect x="220" y="42" width="200" height="44" rx="8" fill="#F2F2F2" stroke="#1F3864" stroke-width="1.8"/>
+  <text x="320" y="61" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" font-weight="bold" fill="#1F3864">Lobo marino / Pelícano</text>
+  <text x="320" y="76" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="9.5" fill="#595959">Consumidor terciario</text>
+
+  <!-- Nivel 3: Consumidores Secundarios -->
+  <rect x="90" y="128" width="180" height="44" rx="8" fill="#FFFFFF" stroke="#1F3864" stroke-width="1.5"/>
+  <text x="180" y="147" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Anchoveta</text>
+  <text x="180" y="162" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="9.5" fill="#595959">Consumidor secundario</text>
+
+  <rect x="370" y="128" width="180" height="44" rx="8" fill="#FFFFFF" stroke="#1F3864" stroke-width="1.5"/>
+  <text x="460" y="147" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Pejerrey / Guanay</text>
+  <text x="460" y="162" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="9.5" fill="#595959">Consumidor secundario</text>
+
+  <!-- Nivel 2: Consumidor Primario -->
+  <rect x="220" y="214" width="200" height="44" rx="8" fill="#FFFFFF" stroke="#1F3864" stroke-width="1.5"/>
+  <text x="320" y="233" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Zooplancton</text>
+  <text x="320" y="248" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="9.5" fill="#595959">Consumidor primario</text>
+
+  <!-- Nivel 1: Productor y Descomponedores -->
+  <rect x="55" y="298" width="220" height="44" rx="8" fill="#F2F2F2" stroke="#1F3864" stroke-width="1.8"/>
+  <text x="165" y="317" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" font-weight="bold" fill="#1F3864">Fitoplancton y algas</text>
+  <text x="165" y="332" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="9.5" fill="#595959">Productores (energía solar)</text>
+
+  <rect x="365" y="298" width="220" height="44" rx="8" fill="#FFFFFF" stroke="#595959" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="475" y="317" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="11" font-weight="bold" fill="#000000">Bacterias y hongos</text>
+  <text x="475" y="332" text-anchor="middle" font-family="Calibri, Arial, sans-serif" font-size="9.5" fill="#595959">Descomponedores</text>
+
+  <!-- Flechas de flujo de energía (todas con origen y destino exactos) -->
+  <line x1="210" y1="298" x2="275" y2="258" stroke="#1F3864" stroke-width="1.6" marker-end="url(#trophic-arrow)"/>
+  <line x1="275" y1="214" x2="205" y2="172" stroke="#1F3864" stroke-width="1.6" marker-end="url(#trophic-arrow)"/>
+  <line x1="365" y1="214" x2="435" y2="172" stroke="#1F3864" stroke-width="1.6" marker-end="url(#trophic-arrow)"/>
+  <line x1="215" y1="128" x2="280" y2="86" stroke="#1F3864" stroke-width="1.6" marker-end="url(#trophic-arrow)"/>
+  <line x1="425" y1="128" x2="360" y2="86" stroke="#1F3864" stroke-width="1.6" marker-end="url(#trophic-arrow)"/>
+  <line x1="475" y1="172" x2="475" y2="298" stroke="#595959" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#trophic-arrow)"/>
+  <line x1="365" y1="320" x2="275" y2="320" stroke="#595959" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#trophic-arrow)"/>
+</svg>`
+  }
+
   return null
 }
 
@@ -3696,12 +3814,12 @@ function buildWordRunningHeader(
 }
 
 export function buildPracticeDocxDocument(
-  data: { title: string; topic: string; exercises: PracticeExerciseItem[]; answerKey: string; postContent?: string[] },
+  data: { title: string; topic: string; preContent?: string[]; exercises: PracticeExerciseItem[]; answerKey: string; postContent?: string[] },
   meta: { schoolName: string; gradeSection: string; teacherName: string; area: string; schoolLogo?: string },
   filename?: string,
   forcedLayout?: '1col' | '2col'
 ): Document {
-  const { title, topic, exercises, answerKey } = data
+  const { title, topic, preContent, exercises, answerKey } = data
   const school = meta.schoolName || 'Institución Educativa'
   const gradeSec = meta.gradeSection || '2° "A" Secundaria'
   const teacher = meta.teacherName || 'Profesor(a) de Aula'
@@ -3976,8 +4094,21 @@ export function buildPracticeDocxDocument(
     }),
 
     new Paragraph({
+      alignment: AlignmentType.LEFT,
+      spacing: { before: 120, after: 100 },
+      children: [
+        new TextRun({ text: 'Estudiante: ', bold: true, size: 17, font: 'Arial', color: '1E293B' }),
+        new TextRun({ text: '______________________________________________________   ', size: 17, font: 'Arial', color: '64748B' }),
+        new TextRun({ text: 'Fecha: ', bold: true, size: 17, font: 'Arial', color: '1E293B' }),
+        new TextRun({ text: '____/____/2026   ', size: 17, font: 'Arial', color: '64748B' }),
+        new TextRun({ text: 'Nota / Logro: ', bold: true, size: 17, font: 'Arial', color: '1E293B' }),
+        new TextRun({ text: '__________', size: 17, font: 'Arial', color: '64748B' }),
+      ],
+    }),
+
+    new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { before: 360, after: 80 },
+      spacing: { before: 200, after: 80 },
       children: [
         new TextRun({
           text: topic ? `TEMA: ${topic.toUpperCase()}` : (isPrimaria ? 'ACTIVIDADES DE APRENDIZAJE' : 'APLICACIÓN Y RESOLUCIÓN DE PROBLEMAS'),
@@ -4012,6 +4143,23 @@ export function buildPracticeDocxDocument(
   ]
 
   const exercisesChildren: any[] = []
+
+  if (preContent && preContent.length > 0) {
+    for (const rawPre of preContent) {
+      const trimmedPre = rawPre.trim()
+      if (!trimmedPre) continue
+      const isPreHeading = /^#{1,4}\s+/.test(trimmedPre) || (/^[A-ZÁÉÍÓÚÑ0-9\s:."-]{4,80}$/.test(trimmedPre) && trimmedPre.endsWith(':'))
+      const cleanedPre = trimmedPre.replace(/^#{1,4}\s+/, '')
+      exercisesChildren.push(
+        new Paragraph({
+          spacing: { before: isPreHeading ? 120 : 60, after: 60, line: 260 },
+          children: isPreHeading
+            ? [new TextRun({ text: stripAllMarkdown(cleanedPre), bold: true, size: 19, font: 'Arial', color: '1E3A8A' })]
+            : parseInlineMarkdownToDocx(cleanedPre, { size: 18, font: 'Arial' }),
+        })
+      )
+    }
+  }
 
   if (is1Col) {
     // Modo 1 Columna: Flujo vertical continuo a ancho completo
@@ -4379,46 +4527,60 @@ export function buildPracticeDocxDocument(
 }
 // ─── RESOLVER DE BADGE INSTITUCIONAL PARA WORD Y PDF ──────────────────────────
 export function resolvePedagogicalDocBadge(content: string, title?: string): string {
-  if (/PRESENTACI[OÓ]N(?:\s+DID[AÁ]CTICA)?/i.test(content.slice(0, 400)) || /PRESENTACI[OÓ]N/i.test(title || '')) {
+  const head = `${title || ''}\n${content.slice(0, 700)}`
+  if (/PRESENTACI[OÓ]N|DIAPOSITIVA/i.test(head)) {
     return 'PRESENTACIÓN DIDÁCTICA'
   }
-  if (/SESI[OÓ]N\s+DE\s+APRENDIZAJE/i.test(content) || /SESI[OÓ]N/i.test(title || '')) {
-    return 'SESIÓN DE APRENDIZAJE'
-  }
-  if (/UNIDAD\s+DE\s+APRENDIZAJE|UNIDAD\s+DID[AÁ]CTICA|EXPERIENCIA\s+DE\s+APRENDIZAJE/i.test(content) || /UNIDAD/i.test(title || '')) {
-    return 'UNIDAD DIDÁCTICA'
-  }
-  if (/GU[IÍ]A\s+DE\s+OBSERVACI[OÓ]N/i.test(content) || /GU[IÍ]A\s+DE\s+OBSERVACI[OÓ]N/i.test(title || '')) {
-    return 'GUÍA DE OBSERVACIÓN'
-  }
-  if (/ESCALA\s+DE\s+VALORACI[OÓ]N/i.test(content) || /ESCALA\s+DE\s+VALORACI[OÓ]N/i.test(title || '')) {
-    return 'ESCALA DE VALORACIÓN'
-  }
-  if (/LISTA\s+DE\s+COTEJO/i.test(content) || /LISTA\s+DE\s+COTEJO|COTEJO/i.test(title || '')) {
-    return 'LISTA DE COTEJO CNEB'
-  }
-  if (/R[UÚ]BRICA/i.test(content) || /R[UÚ]BRICA/i.test(title || '')) {
-    return 'RÚBRICA FORMATIVA'
-  }
-  if (/ACTIVIDAD\s+L[UÚ]DICA|PUPILETRAS/i.test(content) || /PUPILETRAS|L[UÚ]DICA/i.test(title || '')) {
-    return 'ACTIVIDAD LÚDICA CNEB'
-  }
-  if (/FICHA\s+INFORMATIVA/i.test(content) || /FICHA\s+INFORMATIVA/i.test(title || '')) {
-    return 'FICHA INFORMATIVA'
-  }
-  if (/SIMULACRO/i.test(content) || /SIMULACRO/i.test(title || '')) {
+  if (/SIMULACRO/i.test(head)) {
     return 'SIMULACRO MINEDU'
   }
-  if (/INSTRUMENTO/i.test(content) || /INSTRUMENTO/i.test(title || '')) {
-    return 'INSTRUMENTO DE EVALUACIÓN'
+  if (/EVALUACI[OÓ]N\s+DIAGN[OÓ]STICA/i.test(head)) {
+    return 'EVALUACIÓN DIAGNÓSTICA'
   }
-  if (/FICHA/i.test(content) || /FICHA/i.test(title || '')) {
-    return 'FICHA DE ACTIVIDAD'
+  if (/PR[AÁ]CTICA\s+CALIFICADA/i.test(head)) {
+    return 'PRÁCTICA CALIFICADA'
   }
-  return 'PLANIFICACIÓN CURRICULAR'
+  if (/ACTIVIDAD\s+L[UÚ]DICA|PUPILETRAS/i.test(head)) {
+    return 'ACTIVIDAD LÚDICA CNEB'
+  }
+  if (/FICHA\s+INFORMATIVA/i.test(head)) {
+    return 'FICHA INFORMATIVA'
+  }
+  const kind = detectEditorialDocKind(content, title)
+  return docKindLabel(kind)
 }
 
 // ─── GENERADOR DOCX NATIVO OPENXML (.docx) ────────────────────────────────────
+export async function downloadTeacherSolutionDocx(
+  filename: string,
+  content: string,
+  title?: string,
+  options?: DocFormatOptions
+) {
+  const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
+  const letterhead = getSavedLetterhead()
+  const schoolName = letterhead?.firmName || eduMeta.schoolName || ''
+  const teacherName = letterhead?.attorneyName || eduMeta.teacherName || ''
+
+  const doc = buildTeacherSolutionDocx(content, {
+    title: title || filename || 'Solucionario y Criterios de Evaluación',
+    schoolName,
+    teacherName,
+    area: eduMeta.area,
+    grade: eduMeta.grade,
+    year: eduMeta.year,
+  })
+  const blob = await Packer.toBlob(doc)
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = buildSafeDownloadFilename(`${filename || title || 'Solucionario'}_Solucionario`, 'docx', 'Solucionario_Docente')
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+}
+
 export async function downloadWordDoc(
   filename: string,
   content: string,
@@ -4426,6 +4588,34 @@ export async function downloadWordDoc(
   options?: DocFormatOptions
 ) {
   const fmt = { ...DEFAULT_LEGAL_FORMAT, ...options } as Required<DocFormatOptions>
+  const editorialKind = detectEditorialDocKind(content, title)
+
+  // 0. Exámenes: archivo propio del estudiante (sin clave ni matriz de especificaciones)
+  if (editorialKind === 'EXAMEN') {
+    const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
+    const letterhead = getSavedLetterhead()
+    const schoolName = letterhead?.firmName || eduMeta.schoolName || ''
+    const teacherName = letterhead?.attorneyName || eduMeta.teacherName || ''
+
+    const examDoc = buildStudentExamDocx(content, {
+      title: title || filename || 'Evaluación Escrita',
+      schoolName,
+      teacherName,
+      area: eduMeta.area,
+      grade: eduMeta.grade,
+      year: eduMeta.year,
+    })
+    const blob = await Packer.toBlob(examDoc)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = buildSafeDownloadFilename(filename || title, 'docx', 'Examen_Estudiante')
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    return
+  }
 
   // 1. Detección de Práctica Dirigida / Ficha de Ejercicios en 2 Columnas
   if (isPracticeDoc(content, title)) {
@@ -5273,26 +5463,18 @@ export async function downloadWordDoc(
     totalHeaderWidthDxa
   )
 
-  // ── Documento OpenXML .docx A4 con márgenes oficiales peruanos y paginación ──
+  // ── Documento OpenXML .docx A4 con tokens de diseño y paginación ──
   const doc = new Document({
     compatibility: {
       version: 15,
     },
-    styles: {
-      default: {
-        document: {
-          run: {
-            font: 'Arial',
-            language: { value: 'es-PE' },
-          },
-        },
-      },
-    },
-    creator: letterhead?.firmName || 'Docentia - CNEB MINEDU',
-    lastModifiedBy: 'Docente',
+    styles: buildDocxStyles(),
+    numbering: buildDocxNumbering(),
+    creator: letterhead?.firmName || '',
+    lastModifiedBy: letterhead?.attorneyName || '',
     revision: 1,
-    title: title || filename || 'Documento Pedagógico Oficial',
-    description: 'Documento pedagógico oficial generado bajo estándares del CNEB y MINEDU Perú',
+    title: title || filename || '',
+    description: '',
     sections: [
       {
         properties: {
@@ -5341,12 +5523,12 @@ export async function downloadWordDoc(
 // ─── GENERADOR NATIVO PDF PARA PRÁCTICAS DIRIGIDAS EN 1 Y 2 COLUMNAS (jsPDF) ─
 export function buildPracticePdfDocument(
   pdf: jsPDF,
-  data: { title: string; topic: string; exercises: PracticeExerciseItem[]; answerKey: string; postContent?: string[] },
+  data: { title: string; topic: string; preContent?: string[]; exercises: PracticeExerciseItem[]; answerKey: string; postContent?: string[] },
   meta: { schoolName: string; gradeSection: string; teacherName: string; area: string; schoolLogo?: string },
   filename?: string,
   layout?: '1col' | '2col'
 ): void {
-  const { title, topic, exercises, answerKey, postContent } = data
+  const { title, topic, preContent, exercises, answerKey, postContent } = data
   const school = sanitizeForPdfText(meta.schoolName || 'Institución Educativa')
   const gradeSec = sanitizeForPdfText(meta.gradeSection || '2° "A" Secundaria')
   const teacher = sanitizeForPdfText(meta.teacherName || 'Profesor(a) de Aula')
@@ -5387,21 +5569,32 @@ export function buildPracticePdfDocument(
         } catch {}
       }
 
-      pdf.setFont('helvetica', 'bold')
-      pdf.setFontSize(10)
-      pdf.setTextColor(30, 41, 59)
-      pdf.text(school.toUpperCase(), marginLeft + textOffsetX, curY + 6.0)
-
-      pdf.setFont('helvetica', 'normal')
-      pdf.setFontSize(8)
-      pdf.setTextColor(71, 85, 105)
-      pdf.text(`Área: ${area}   |   Grado y Sección: ${gradeSec}`, marginLeft + textOffsetX, curY + 11.5)
-      pdf.text(`Docente: ${teacher}   |   Año Lectivo: 2026`, marginLeft + textOffsetX, curY + 16.8)
-
       const badgeW = 60
       const badgeH = 14
       const badgeX = marginLeft + totalContentWidth - badgeW - 4
       const badgeY = curY + 4.5
+      const maxLeftTextW = Math.max(45, badgeX - (marginLeft + textOffsetX) - 3)
+
+      const clampSinglePdfLine = (txt: string, maxW: number): string => {
+        if (pdf.getTextWidth(txt) <= maxW) return txt
+        let trimmed = txt
+        while (trimmed.length > 4 && pdf.getTextWidth(trimmed + '...') > maxW) {
+          trimmed = trimmed.slice(0, -1)
+        }
+        return trimmed.trimEnd() + '...'
+      }
+
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(10)
+      pdf.setTextColor(30, 41, 59)
+      pdf.text(clampSinglePdfLine(school.toUpperCase(), maxLeftTextW), marginLeft + textOffsetX, curY + 6.0)
+
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(8)
+      pdf.setTextColor(71, 85, 105)
+      pdf.text(clampSinglePdfLine(`Área: ${area}   |   Grado y Sección: ${gradeSec}`, maxLeftTextW), marginLeft + textOffsetX, curY + 11.5)
+      pdf.text(clampSinglePdfLine(`Docente: ${teacher}   |   Año Lectivo: 2026`, maxLeftTextW), marginLeft + textOffsetX, curY + 16.8)
+
       pdf.setFillColor(49, 46, 129)
       pdf.setDrawColor(67, 56, 202)
       pdf.rect(badgeX, badgeY, badgeW, badgeH, 'FD')
@@ -5419,7 +5612,30 @@ export function buildPracticePdfDocument(
         pdf.text(bl, badgeX + (badgeW - tw) / 2, startBadgeY + idx * lineStep)
       })
 
-      curY += boxH + 8
+      curY += boxH + 5.5
+
+      // Fila de identificación del estudiante (impresa lista para completar)
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(8)
+      pdf.setTextColor(30, 41, 59)
+      pdf.text('Estudiante:', marginLeft, curY)
+      pdf.setFont('helvetica', 'normal')
+      pdf.setTextColor(100, 116, 139)
+      pdf.text('______________________________________________________________', marginLeft + 17, curY)
+      pdf.setFont('helvetica', 'bold')
+      pdf.setTextColor(30, 41, 59)
+      pdf.text('Fecha:', marginLeft + 123, curY)
+      pdf.setFont('helvetica', 'normal')
+      pdf.setTextColor(100, 116, 139)
+      pdf.text('___/___/2026', marginLeft + 134, curY)
+      pdf.setFont('helvetica', 'bold')
+      pdf.setTextColor(30, 41, 59)
+      pdf.text('Nota:', marginLeft + 157, curY)
+      pdf.setFont('helvetica', 'normal')
+      pdf.setTextColor(100, 116, 139)
+      pdf.text('________', marginLeft + 166, curY)
+
+      curY += 6.5
 
       pdf.setFont('helvetica', 'bold')
       pdf.setFontSize(11)
@@ -5445,14 +5661,25 @@ export function buildPracticePdfDocument(
         curY += 3.2
       })
     } else {
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(8)
+      const rightRunning = `${area} · ${gradeSec}`
+      const rightW = pdf.getTextWidth(rightRunning)
+      const maxRunningLeftW = Math.max(60, totalContentWidth - rightW - 6)
+
       pdf.setFont('helvetica', 'bold')
       pdf.setFontSize(8.5)
       pdf.setTextColor(30, 41, 59)
-      pdf.text(`${school.toUpperCase()} — ${sanitizeForPdfText(badgeTitle)}`, marginLeft, curY + 2)
+      let leftRunning = `${school.toUpperCase()} — ${sanitizeForPdfText(badgeTitle)}`
+      while (leftRunning.length > 10 && pdf.getTextWidth(leftRunning) > maxRunningLeftW) {
+        leftRunning = leftRunning.slice(0, -2).trimEnd() + '...'
+      }
+      pdf.text(leftRunning, marginLeft, curY + 2)
+
       pdf.setFont('helvetica', 'normal')
       pdf.setFontSize(8)
       pdf.setTextColor(100, 116, 139)
-      pdf.text(`${area} · ${gradeSec}`, marginLeft + totalContentWidth - pdf.getTextWidth(`${area} · ${gradeSec}`), curY + 2)
+      pdf.text(rightRunning, marginLeft + totalContentWidth - rightW, curY + 2)
       curY += 4
     }
 
@@ -5581,6 +5808,41 @@ export function buildPracticePdfDocument(
 
   let curPageStartY = drawPracticeHeader(true)
   let lastUsedY = curPageStartY
+
+  if (preContent && preContent.length > 0) {
+    let preY = curPageStartY
+    for (const rawPre of preContent) {
+      const trimmedPre = rawPre.trim()
+      if (!trimmedPre) {
+        preY += 1.5
+        continue
+      }
+      const isPreHeading = /^#{1,4}\s+/.test(trimmedPre) || (/^[A-ZÁÉÍÓÚÑ0-9\s:."-]{4,80}$/.test(trimmedPre) && trimmedPre.endsWith(':'))
+      const cleanPre = sanitizeForPdfText(trimmedPre.replace(/^#{1,4}\s+/, ''))
+      if (!cleanPre) continue
+      pdf.setFont('helvetica', isPreHeading ? 'bold' : 'normal')
+      pdf.setFontSize(isPreHeading ? 9.5 : 9.0)
+      pdf.setTextColor(isPreHeading ? 30 : 30, isPreHeading ? 58 : 41, isPreHeading ? 138 : 59)
+      const wrappedPre = pdf.splitTextToSize(cleanPre, totalContentWidth)
+      for (const pl of wrappedPre) {
+        if (preY + 4.5 > maxAllowedY) {
+          pdf.addPage()
+          preY = drawPracticeHeader(false)
+          pdf.setFont('helvetica', isPreHeading ? 'bold' : 'normal')
+          pdf.setFontSize(isPreHeading ? 9.5 : 9.0)
+          pdf.setTextColor(isPreHeading ? 30 : 30, isPreHeading ? 58 : 41, isPreHeading ? 138 : 59)
+        }
+        pdf.text(pl, marginLeft, preY)
+        preY += 4.2
+      }
+      preY += 1.2
+    }
+    pdf.setDrawColor(226, 232, 240)
+    pdf.setLineWidth(0.25)
+    pdf.line(marginLeft, preY, marginLeft + totalContentWidth, preY)
+    curPageStartY = preY + 4
+    lastUsedY = curPageStartY
+  }
 
   if (is1Col) {
     let y = curPageStartY
@@ -6855,6 +7117,15 @@ function inferPedagogicalDocType(body: string, title: string): string {
   if (/simulacro/i.test(head.slice(0, 250)) || /simulacro/i.test(title)) {
     return 'SIMULACRO DOCENTE MINEDU'
   }
+  if (/evaluaci[oó]n\s+diagn[oó]stica/i.test(head.slice(0, 250)) || /evaluaci[oó]n\s+diagn[oó]stica/i.test(title)) {
+    return 'EVALUACIÓN DIAGNÓSTICA CNEB'
+  }
+  if (/(?:examen|evaluaci[oó]n\s+(?:bimestral|trimestral|escrita|sumativa|de\s+unidad|de\s+salida|de\s+entrada)|prueba\s+(?:escrita|objetiva))/i.test(head.slice(0, 250)) || /(?:examen|evaluaci[oó]n\s+(?:bimestral|trimestral|escrita|de\s+unidad)|prueba\s+escrita)/i.test(title)) {
+    return 'EVALUACIÓN ESCRITA CNEB'
+  }
+  if (/pr[aá]ctica\s+calificada/i.test(head.slice(0, 250)) || /pr[aá]ctica\s+calificada/i.test(title)) {
+    return 'PRÁCTICA CALIFICADA CNEB'
+  }
   if (/pupiletras|actividad\s+l[uú]dica/i.test(head.slice(0, 250)) || /pupiletras/i.test(title)) {
     return 'ACTIVIDAD LÚDICA IMPRIMIBLE'
   }
@@ -6994,6 +7265,9 @@ export function extractDocumentFromMessage(rawContent: string): {
     /(?:^|\n)#{1,3}\s*(FICHA\s+INFORMATIVA[\s\S]{300,})/i,
     /(?:^|\n)#{1,3}\s*(ACTIVIDAD\s+L[ÚU]DICA[\s\S]{300,})/i,
     /(?:^|\n)#{1,3}\s*(SIMULACRO\s+MINEDU[\s\S]{300,})/i,
+    /(?:^|\n)#{1,3}\s*(EVALUACI[ÓO]N\s+(?:DIAGN[ÓO]STICA|BIMESTRAL|TRIMESTRAL|ESCRITA|DE\s+[A-ZÁÉÍÓÚÑ\s]+)[\s\S]{250,})/i,
+    /(?:^|\n)#{1,3}\s*(EXAMEN\s+[\s\S]{250,})/i,
+    /(?:^|\n)#{1,3}\s*(PRUEBA\s+(?:ESCRITA|OBJETIVA|DIAGN[ÓO]STICA)[\s\S]{250,})/i,
     /(?:^|\n)#{1,3}\s*(PLANIFICACI[ÓO]N\s+CURRICULAR[\s\S]{300,})/i,
     /(?:^|\n)(I\.\s+DATOS\s+INFORMATIVOS[\s\S]{300,})/i,
   ]

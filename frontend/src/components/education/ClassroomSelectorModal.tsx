@@ -156,7 +156,7 @@ export default function ClassroomSelectorModal() {
             className="relative w-full max-w-3xl sm:max-w-4xl lg:max-w-5xl bg-white border border-slate-200/90 rounded-3xl shadow-[0_24px_80px_rgba(7,23,57,0.22)] overflow-hidden z-10 flex flex-col max-h-[92vh] text-[#0F172A]"
           >
             {/* Header */}
-            <div className="px-7 py-5 sm:py-6 border-b border-slate-200/90 flex items-center justify-between bg-[#F8FAFC]">
+            <div className="px-4 sm:px-7 py-4 sm:py-6 border-b border-slate-200/90 flex items-center justify-between bg-[#F8FAFC]">
               <div className="flex items-center gap-3.5">
                 <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#EFF6FF] to-blue-50/80 border border-blue-200 text-[#1D4ED8] flex items-center justify-center shadow-xs flex-shrink-0">
                   <School size={22} />
@@ -182,7 +182,7 @@ export default function ClassroomSelectorModal() {
             </div>
 
             {/* Body */}
-            <div className="p-6 overflow-y-auto space-y-5 bg-white">
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-5 bg-white">
               {!isCreating ? (
                 <>
                   {/* List Header */}

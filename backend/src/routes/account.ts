@@ -207,27 +207,45 @@ accountRouter.put('/workspace', requireAuth, async (req: AuthRequest, res) => {
     const now = new Date();
     if (isDemoSandboxRequest(req)) {
       const session = getOrEnsureDemoSandboxSession(req.userId!);
-      session.workspaceData = payload;
+      const existingData =
+        session.workspaceData && typeof session.workspaceData === 'object' && !Array.isArray(session.workspaceData)
+          ? session.workspaceData
+          : {};
+      const mergedData = { ...existingData, ...payload };
+      session.workspaceData = mergedData;
       session.workspaceUpdatedAt = now;
-      return res.json({ success: true, data: payload, updatedAt: now.toISOString() });
+      return res.json({ success: true, data: mergedData, updatedAt: now.toISOString() });
+    }
+
+    const existingRow = await db.query.teacherWorkspaces.findFirst({
+      where: eq(teacherWorkspaces.userId, req.userId!),
+    });
+    const existingData =
+      existingRow?.data && typeof existingRow.data === 'object' && !Array.isArray(existingRow.data)
+        ? existingRow.data
+        : {};
+    const mergedData = { ...existingData, ...payload };
+    const mergedSerialized = JSON.stringify(mergedData);
+    if (Buffer.byteLength(mergedSerialized, 'utf8') > MAX_WORKSPACE_BYTES) {
+      return res.status(413).json({ error: 'El espacio de trabajo excede el tamaño máximo permitido (512KB)' });
     }
 
     await db
       .insert(teacherWorkspaces)
       .values({
         userId: req.userId!,
-        data: payload,
+        data: mergedData,
         updatedAt: now,
       })
       .onConflictDoUpdate({
         target: teacherWorkspaces.userId,
         set: {
-          data: payload,
+          data: mergedData,
           updatedAt: now,
         },
       });
 
-    res.json({ success: true, data: payload, updatedAt: now.toISOString() });
+    res.json({ success: true, data: mergedData, updatedAt: now.toISOString() });
   } catch (err) {
     console.error('[Account] Error guardando workspace docente:', err);
     res.status(500).json({ error: 'Error interno al guardar el espacio de trabajo' });

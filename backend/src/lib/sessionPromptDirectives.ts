@@ -20,6 +20,7 @@ export interface DocumentRequestFlags {
   isCompletePackQuery: boolean;
   isSessionQuery: boolean;
   isInstrumentQuery: boolean;
+  isExamQuery: boolean;
   isActivityWorksheetQuery: boolean;
   isPracticeQuery: boolean;
 }
@@ -85,17 +86,36 @@ export function detectDocumentRequestFlags(latestUserMessage: string): DocumentR
     !isSessionQuery &&
     /\bficha\s+informativa\b/i.test(text);
 
-  const isActivityWorksheetQuery =
+  const isTwoColumnExplicit =
+    /pr[aá]ctica\s+dirigida\s+a\s+2\s+columnas|doble\s+columna|2\s+columnas/i.test(text);
+
+  const isExamQuery =
     !isInstrumentQuery &&
     !isPupiletrasQuery &&
     !isFichaInformativaQuery &&
     !isUnitQuery &&
     !isCompletePackQuery &&
     !isSessionQuery &&
-    /(?:ficha\s+de\s+actividad|ficha\s+de\s+trabajo|ficha\s+de\s+aprendizaje|gu[ií]a\s+de\s+trabajo|material\s+del\s+estudiante)/i.test(text);
+    !isSimulacroMineduQuery &&
+    !isTwoColumnExplicit &&
+    /\b(?:examen(?:es)?|evaluaci[oó]n\s+(?:diagn[oó]stica|bimestral|trimestral|escrita|mensual|parcial|final|sumativa|de\s+unidad|de\s+salida|de\s+entrada|censal)|prueba\s+(?:escrita|objetiva|diagn[oó]stica|bimestral|trimestral|de\s+entrada|de\s+salida|calificada))\b/i.test(
+      text
+    );
+
+  const isActivityWorksheetQuery =
+    !isInstrumentQuery &&
+    !isExamQuery &&
+    !isPupiletrasQuery &&
+    !isFichaInformativaQuery &&
+    !isUnitQuery &&
+    !isCompletePackQuery &&
+    !isSessionQuery &&
+    !isTwoColumnExplicit &&
+    /(?:ficha\s+de\s+actividad|ficha\s+de\s+trabajo|ficha\s+de\s+aprendizaje|ficha\s+de\s+aplicaci[oó]n|gu[ií]a\s+de\s+trabajo|material\s+del\s+estudiante)/i.test(text);
 
   const isPracticeQuery =
     !isInstrumentQuery &&
+    !isExamQuery &&
     !isActivityWorksheetQuery &&
     !isPupiletrasQuery &&
     !isFichaInformativaQuery &&
@@ -103,7 +123,10 @@ export function detectDocumentRequestFlags(latestUserMessage: string): DocumentR
     !isCompletePackQuery &&
     !isSessionQuery &&
     !isSimulacroMineduQuery &&
-    /(?:ejercicio|pr[aá]ctica\s+dirigida|banco\s+de\s+preguntas|balotario|simulacro|test\s+de\s+alternativas|problemas?\s+de\s+matem)/i.test(text);
+    (isTwoColumnExplicit ||
+      /(?:ejercicio|pr[aá]ctica\s+(?:dirigida|calificada|de\s+\w+)|ficha\s+pr[aá]ctica|banco\s+de\s+preguntas|balotario|simulacro|test\s+de\s+alternativas|cuestionario|problemas?\s+(?:de\s+|sobre\s+|propuestos))/i.test(
+        text
+      ));
 
   return {
     explicitUnitSubject,
@@ -115,6 +138,7 @@ export function detectDocumentRequestFlags(latestUserMessage: string): DocumentR
     isCompletePackQuery,
     isSessionQuery,
     isInstrumentQuery,
+    isExamQuery,
     isActivityWorksheetQuery,
     isPracticeQuery,
   };
@@ -330,6 +354,61 @@ _________________________________               ________________________________
 REGLAS DE FORMATO LIMPIO:
 - Cero emojis (🎯, 📌, ✅), cero placeholders "[Completar]" o "[Fondo ...]", tablas Markdown bien formadas \`| ... |\`, separadores estándar \`---\`.
 - NUNCA uses código JSON ni comandos chart en enunciados.
+════════════════════════════════════════════════════════════════\n\n`;
+}
+
+export function buildOfficialExamDirective(): string {
+  return `════════════════════════════════════════════════════════════════
+DIRECTIVA SUPREMA — EXAMEN / EVALUACIÓN ESCRITA OFICIAL CNEB (MINEDU)
+════════════════════════════════════════════════════════════════
+El docente solicita un EXAMEN / EVALUACIÓN ESCRITA (diagnóstica, formativa, de unidad, bimestral o trimestral) lista para imprimir y aplicar en el aula.
+ESTRUCTURA PROFESIONAL OBLIGATORIA DENTRO DE UN ÚNICO BLOQUE \`\`\`document ... \`\`\`:
+
+1. ENCABEZADO INSTITUCIONAL Y DATOS DEL ESTUDIANTE:
+# EVALUACIÓN DE [ÁREA CURRICULAR]: [TÍTULO CLARO Y PERTINENTE AL TEMA]
+
+| Institución Educativa: [Nombre de la I.E.] | Área Curricular: [Área oficial CNEB] |
+| :--- | :--- |
+| **Grado y Sección:** [Grado y Sección del aula] | **Docente:** [Nombre del Docente] |
+| **Apellidos y Nombres del Estudiante:** _______________________________________ | **Fecha:** ____/____/2026 &nbsp;&nbsp; **Nivel de Logro / Nota:** ________ |
+
+2. PROPÓSITO CURRICULAR DE LA EVALUACIÓN:
+| Competencia CNEB Evaluada | Capacidades Articuladas | Propósito de la Evaluación |
+| :--- | :--- | :--- |
+| [Nombre oficial exacto de la competencia CNEB] | [Capacidades oficiales pertinentes] | [Qué desempeño y comprensión demostrará el estudiante] |
+
+3. INDICACIONES GENERALES PARA EL ESTUDIANTE:
+- Lee con atención cada texto, caso o situación problemática antes de responder.
+- En las preguntas de opción múltiple, marca o encierra únicamente una alternativa correcta.
+- En las preguntas de desarrollo, redacta tu respuesta o procedimiento con orden, claridad y sustento en las líneas asignadas (Tiempo estimado: 45 minutos).
+
+4. CUERPO DE LA EVALUACIÓN (PREGUNTAS NUMERADAS Y EQUILIBRADAS):
+- Si el área o tema requiere un texto de lectura, fuente histórica o caso experimental, inclúyelo completo y bien titulado ANTES de las preguntas vinculadas.
+- Organiza entre 8 y 10 preguntas con **NUMERACIÓN ÚNICA Y CONTINUA (1., 2., 3., ... sin reiniciar numeración jamás)** distribuidas equilibradamente en tres bloques con subtítulos Markdown (\`##\`):
+  * \`## I. COMPRENSIÓN Y RECONOCIMIENTO (Nivel Básico)\` (Preguntas 1 a 3)
+  * \`## II. APLICACIÓN Y ANÁLISIS (Nivel Intermedio)\` (Preguntas 4 a 7)
+  * \`## III. RAZONAMIENTO CRÍTICO Y TRANSFERENCIA (Nivel Avanzado)\` (Preguntas 8 a 10)
+- Para preguntas con alternativas, presenta 4 alternativas claras (\`a)\`, \`b)\`, \`c)\`, \`d)\`) en líneas separadas, con **una única respuesta indiscutiblemente correcta** y distractores pedagógicos plausibles.
+- Para preguntas abiertas o de argumentación, coloca debajo 2 o 3 líneas limpias de respuesta:
+  ________________________________________________________________________________
+  ________________________________________________________________________________
+
+5. ANEXO DOCENTE (SEPARADO CON \`---\` AL FINAL DEL EXAMEN):
+---
+## SOLUCIONARIO Y MATRIZ DE CRITERIOS DE EVALUACIÓN (PARA EL DOCENTE)
+
+**CLAVE DE RESPUESTAS:** 1-[letra] | 2-[letra] | 3-[letra] | ... (y pauta breve de respuesta esperada para las preguntas abiertas).
+
+| Ítems | Competencia / Capacidad | Criterio de Evaluación Precisado (R.V.M. N° 094-2020-MINEDU) | Puntaje / Peso |
+| :---: | :--- | :--- | :---: |
+| 1 - 3 | [Capacidad 1] | [Criterio observable nivel básico/literal] | 6 pts (Inicio / Proceso) |
+| 4 - 7 | [Capacidad 2] | [Criterio observable nivel intermedio/inferencial] | 8 pts (Logro Esperado A) |
+| 8 - 10 | [Capacidad 3] | [Criterio observable nivel avanzado/crítico] | 6 pts (Logro Destacado AD) |
+
+⛔ PROHIBICIONES ESTRICTAS:
+- PROHIBIDO usar listas numeradas (\`1., 2., 3.\`) para resúmenes teóricos, indicaciones, "Tiempo estimado" o "Recomendaciones pedagógicas". Solo las preguntas del examen llevan números \`1., 2., 3.\`.
+- PROHIBIDO inventar competencias que no existan en el CNEB oficial, repetir preguntas, dejar enunciados truncados o pegar títulos de sección al final de una oración.
+- PROHIBIDO usar emojis o bordes ASCII art (\`╔\`, \`═\`, \`│\`).
 ════════════════════════════════════════════════════════════════\n\n`;
 }
 

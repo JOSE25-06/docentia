@@ -2172,7 +2172,7 @@ MODO RELLENADO ESTRICTO OBLIGATORIO:
                     ? 'unidad'
                     : /r[úu]brica|lista\s+de\s+cotejo|gu[íi]a\s+de\s+observaci[óo]n|escala\s+de\s+valoraci[óo]n/i.test(detectedTitle)
                     ? 'rubrica'
-                    : /ficha|pr[áa]ctica|pupiletras|sopa\s+de\s+letras|simulacro/i.test(detectedTitle)
+                    : /ficha|pr[áa]ctica|pupiletras|sopa\s+de\s+letras|simulacro|examen|evaluaci[óo]n\s+(?:diagn[óo]stica|bimestral|trimestral|escrita|de\s+unidad)|prueba\s+escrita/i.test(detectedTitle)
                     ? 'ficha'
                     : /informe/i.test(detectedTitle)
                     ? 'informe'
@@ -5306,8 +5306,19 @@ function ChatMessage({
                               </div>
                             </div>
 
+                            {/* Fila de Datos del Estudiante */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] sm:text-xs text-slate-700">
+                              <span className="truncate max-w-full">
+                                <strong className="text-slate-900">Estudiante:</strong> __________________________________________________
+                              </span>
+                              <div className="flex items-center gap-4">
+                                <span><strong className="text-slate-900">Fecha:</strong> ___/___/2026</span>
+                                <span><strong className="text-slate-900">Nota:</strong> ________</span>
+                              </div>
+                            </div>
+
                             {/* Título y Tema */}
-                            <div className="text-center pt-2 pb-1">
+                            <div className="text-center pt-1 pb-1">
                               <h2 className="text-sm sm:text-base font-extrabold text-[#1E3A8A] uppercase tracking-wide">
                                 {parsed.topic ? `TEMA: ${parsed.topic}` : (isPrimaria ? 'ACTIVIDADES DE APRENDIZAJE' : 'APLICACIÓN Y RESOLUCIÓN DE PROBLEMAS')}
                               </h2>
@@ -5319,6 +5330,18 @@ function ChatMessage({
                                   : 'Instrucciones: Lee atentamente cada situación problemática, realiza el planteamiento correspondiente y encierra la alternativa correcta.'}
                               </p>
                             </div>
+
+                            {/* Lectura o Contexto Previo (si existe antes de la pregunta 1) */}
+                            {parsed.preContent && parsed.preContent.length > 0 && (
+                              <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200 prose prose-sm max-w-none text-slate-800 leading-relaxed">
+                                <ReactMarkdown
+                                  remarkPlugins={[remarkGfm, remarkMath, remarkHtmlBreaks]}
+                                  rehypePlugins={[rehypeKatex]}
+                                >
+                                  {parsed.preContent.join('\n')}
+                                </ReactMarkdown>
+                              </div>
+                            )}
 
                             {is1ColPreview ? (
                               <div className="space-y-4 pt-1">

@@ -98,7 +98,7 @@ export default function SaveToPortfolioModal({
         setType('unidad')
       } else if (/r[uú]brica|lista\s+de\s+cotejo|gu[ií]a\s+de\s+observaci[oó]n|escala\s+de\s+valoraci[oó]n/.test(lowerCheck)) {
         setType('rubrica')
-      } else if (/ficha|pr[aá]ctica|pupiletras|simulacro/.test(lowerCheck)) {
+      } else if (/ficha|pr[aá]ctica|pupiletras|simulacro|examen|evaluaci[oó]n\s+(?:diagn[oó]stica|bimestral|trimestral|escrita|de\s+unidad)|prueba\s+escrita/.test(lowerCheck)) {
         setType('ficha')
       } else if (/informe/.test(lowerCheck)) {
         setType('informe')
@@ -214,7 +214,7 @@ export default function SaveToPortfolioModal({
         className="bg-white rounded-3xl shadow-[0_24px_80px_rgba(7,23,57,0.22)] border border-slate-200/90 text-[#0F172A] w-full max-w-2xl sm:max-w-3xl lg:max-w-4xl overflow-hidden flex flex-col max-h-[92vh]"
       >
         {/* Header */}
-        <div className="px-7 py-5 sm:py-6 bg-[#F8FAFC] border-b border-slate-200/90 flex items-center justify-between">
+        <div className="px-4 sm:px-7 py-4 sm:py-6 bg-[#F8FAFC] border-b border-slate-200/90 flex items-center justify-between">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#EFF6FF] to-blue-50/80 border border-blue-200 text-[#1D4ED8] flex items-center justify-center shadow-xs flex-shrink-0">
               <FolderOpen size={22} />

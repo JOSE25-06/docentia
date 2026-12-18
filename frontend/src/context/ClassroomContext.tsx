@@ -380,14 +380,31 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
           } catch {}
 
           let hydratedClassrooms: Classroom[] = []
-          if (Array.isArray(remote.classrooms) && remote.classrooms.length > 0) {
-            const sanitized = sanitizeUserClassrooms(remote.classrooms, true).filter((c: Classroom) => c && c.id && !deletedIds.includes(c.id))
-            hydratedClassrooms = sanitized
-            setClassrooms(sanitized)
-            try { localStorage.setItem(keyClassrooms, JSON.stringify(sanitized)) } catch {}
+          const localRawClassrooms = (() => {
+            try {
+              const raw = localStorage.getItem(keyClassrooms)
+              return raw ? sanitizeUserClassrooms(JSON.parse(raw), true) : []
+            } catch {
+              return []
+            }
+          })()
+
+          if (Array.isArray(remote.classrooms)) {
+            const remoteSanitized = sanitizeUserClassrooms(remote.classrooms, true)
+            const byId = new Map<string, Classroom>()
+            for (const lc of localRawClassrooms) {
+              if (lc?.id && !deletedIds.includes(lc.id)) byId.set(lc.id, lc)
+            }
+            for (const rc of remoteSanitized) {
+              if (rc?.id && !deletedIds.includes(rc.id)) byId.set(rc.id, rc)
+            }
+            hydratedClassrooms = Array.from(byId.values())
+            setClassrooms(hydratedClassrooms)
+            try { localStorage.setItem(keyClassrooms, JSON.stringify(hydratedClassrooms)) } catch {}
           } else {
-            setClassrooms([])
-            try { localStorage.setItem(keyClassrooms, JSON.stringify([])) } catch {}
+            hydratedClassrooms = localRawClassrooms.filter((c) => c?.id && !deletedIds.includes(c.id))
+            setClassrooms(hydratedClassrooms)
+            try { localStorage.setItem(keyClassrooms, JSON.stringify(hydratedClassrooms)) } catch {}
           }
 
           if (remote.activeClassroomId === GENERAL_CLASSROOM_SENTINEL) {
@@ -417,22 +434,56 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
             try { localStorage.setItem(getStorageKey(STORAGE_KEY_PERIOD, currentUserId), remote.activePeriod) } catch {}
           }
 
-          if (Array.isArray(remote.units) && remote.units.length > 0) {
-            const sanitized = sanitizeUserUnits(remote.units, true)
-            setUnits(sanitized)
-            try { localStorage.setItem(keyUnits, JSON.stringify(sanitized)) } catch {}
-          } else {
-            setUnits([])
-            try { localStorage.setItem(keyUnits, JSON.stringify([])) } catch {}
+          const localRawUnits = (() => {
+            try {
+              const raw = localStorage.getItem(keyUnits)
+              return raw ? sanitizeUserUnits(JSON.parse(raw), true) : []
+            } catch {
+              return []
+            }
+          })()
+
+          if (Array.isArray(remote.units)) {
+            const remoteUnits = sanitizeUserUnits(remote.units, true)
+            const unitMap = new Map<string, PedagogicalUnit>()
+            for (const lu of localRawUnits) {
+              if (lu?.id && !deletedIds.includes(lu.classroomId || '')) unitMap.set(lu.id, lu)
+            }
+            for (const ru of remoteUnits) {
+              if (ru?.id && !deletedIds.includes(ru.classroomId || '')) unitMap.set(ru.id, ru)
+            }
+            const mergedUnits = Array.from(unitMap.values())
+            setUnits(mergedUnits)
+            try { localStorage.setItem(keyUnits, JSON.stringify(mergedUnits)) } catch {}
+          } else if (localRawUnits.length > 0) {
+            const validUnits = localRawUnits.filter((u) => !deletedIds.includes(u.classroomId || ''))
+            setUnits(validUnits)
           }
 
-          if (Array.isArray(remote.sessions) && remote.sessions.length > 0) {
-            const sanitized = sanitizeUserSessions(remote.sessions, true)
-            setSessions(sanitized)
-            try { localStorage.setItem(keySessions, JSON.stringify(sanitized)) } catch {}
-          } else {
-            setSessions([])
-            try { localStorage.setItem(keySessions, JSON.stringify([])) } catch {}
+          const localRawSessions = (() => {
+            try {
+              const raw = localStorage.getItem(keySessions)
+              return raw ? sanitizeUserSessions(JSON.parse(raw), true) : []
+            } catch {
+              return []
+            }
+          })()
+
+          if (Array.isArray(remote.sessions)) {
+            const remoteSessions = sanitizeUserSessions(remote.sessions, true)
+            const sessMap = new Map<string, PedagogicalSessionItem>()
+            for (const ls of localRawSessions) {
+              if (ls?.id && !deletedIds.includes(ls.classroomId || '')) sessMap.set(ls.id, ls)
+            }
+            for (const rs of remoteSessions) {
+              if (rs?.id && !deletedIds.includes(rs.classroomId || '')) sessMap.set(rs.id, rs)
+            }
+            const mergedSessions = Array.from(sessMap.values())
+            setSessions(mergedSessions)
+            try { localStorage.setItem(keySessions, JSON.stringify(mergedSessions)) } catch {}
+          } else if (localRawSessions.length > 0) {
+            const validSessions = localRawSessions.filter((s) => !deletedIds.includes(s.classroomId || ''))
+            setSessions(validSessions)
           }
 
           if (remote.letterhead && typeof remote.letterhead === 'object') {
@@ -443,17 +494,6 @@ export function ClassroomProvider({ children }: { children: React.ReactNode }) {
               window.dispatchEvent(new CustomEvent('skull:profile-updated'))
             } catch {}
           }
-        } else {
-          setClassrooms([])
-          setActiveClassroomIdState('')
-          setUnits([])
-          setSessions([])
-          try {
-            localStorage.setItem(keyClassrooms, JSON.stringify([]))
-            localStorage.removeItem(keyActive)
-            localStorage.setItem(keyUnits, JSON.stringify([]))
-            localStorage.setItem(keySessions, JSON.stringify([]))
-          } catch {}
         }
         hydratedUserRef.current = currentUserId
       })

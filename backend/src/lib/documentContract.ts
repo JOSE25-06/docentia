@@ -24,6 +24,131 @@ export interface DocumentContractReport {
   cleanOutput: string;
 }
 
+export interface ExamValidationResult {
+  isExam: boolean;
+  declaredTotal: number;
+  computedSectionSum: number | null;
+  computedItemSum: number | null;
+  scoreValid: boolean;
+  questionNumbers: number[];
+  keyNumbers: number[];
+  missingKeys: number[];
+  extraKeys: number[];
+  keysValid: boolean;
+  issues: string[];
+}
+
+/**
+ * Valida por código que un examen calificado sobre 20 puntos sume exactamente 20
+ * y que cada ítem del solucionario corresponda 1:1 a una pregunta numerada del examen.
+ */
+export function validateExamScoresAndKeys(content: string): ExamValidationResult {
+  const issues: string[] = [];
+  const isExam = /(?:EXAMEN|EVALUACI[OÓ]N\s+(?:BIMESTRAL|TRIMESTRAL|ESCRITA|DIAGN[OÓ]STICA|SUMATIVA|DE\s+UNIDAD)|PRUEBA\s+(?:ESCRITA|OBJETIVA))/i.test(
+    content.slice(0, 800)
+  );
+
+  // Separar cuerpo del estudiante del solucionario/matriz para no duplicar conteos
+  const splitIdx = content.search(
+    /^(?:#{1,3}\s*)?(?:SOLUCIONARIO|CLAVE\s+DE\s+RESPUESTAS?|MATRIZ\s+DE\s+ESPECIFICACIONES)\b/im
+  );
+  const studentBody = splitIdx >= 0 ? content.slice(0, splitIdx) : content;
+  const teacherBody = splitIdx >= 0 ? content.slice(splitIdx) : '';
+
+  // Detectar escala declarada (por defecto 20 en EBR Perú)
+  const scaleMatch = content.match(/(?:puntaje\s*(?:total|m[aá]ximo)|nota\s*m[aá]xima|calificaci[oó]n)\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*(?:pts?|puntos?)/i);
+  const declaredTotal = scaleMatch ? Number(scaleMatch[1]) : 20;
+
+  // Sumar puntajes por sección: "I. COMPRENSIÓN ... (8 pts)" o "(8 puntos)"
+  const sectionScoreRegex = /^(?:#{1,3}\s*)?(?:[IVX]{1,4}\.\s+[^\n]*?)\((\d+(?:\.\d+)?)\s*(?:pts?|puntos?)\)/gim;
+  let sectionSum = 0;
+  let sectionCount = 0;
+  for (const m of studentBody.matchAll(sectionScoreRegex)) {
+    sectionSum += Number(m[1]);
+    sectionCount += 1;
+  }
+  const computedSectionSum = sectionCount > 0 ? Math.round(sectionSum * 100) / 100 : null;
+
+  // Sumar puntajes por ítem: "1. ... (1 pto.)" o "(2 pts)"
+  const itemScoreRegex = /^\s*\d{1,2}\.\s+[^\n]*?\((\d+(?:\.\d+)?)\s*(?:ptos?\.?|pts?\.?|puntos?)\)/gim;
+  let itemSum = 0;
+  let itemCount = 0;
+  for (const m of studentBody.matchAll(itemScoreRegex)) {
+    itemSum += Number(m[1]);
+    itemCount += 1;
+  }
+  const computedItemSum = itemCount > 0 ? Math.round(itemSum * 100) / 100 : null;
+
+  let scoreValid = true;
+  if (isExam && declaredTotal === 20) {
+    if (computedSectionSum !== null && Math.abs(computedSectionSum - 20) > 0.01) {
+      scoreValid = false;
+      issues.push(`La suma de puntajes por sección es ${computedSectionSum} y debe ser exactamente 20.`);
+    }
+    if (computedItemSum !== null && Math.abs(computedItemSum - 20) > 0.01) {
+      scoreValid = false;
+      issues.push(`La suma de puntajes por ítem es ${computedItemSum} y debe ser exactamente 20.`);
+    }
+  }
+
+  // Extraer números de preguntas del cuerpo del estudiante
+  const questionNumbers = Array.from(
+    new Set(
+      Array.from(studentBody.matchAll(/^\s*(\d{1,2})\.\s+\S/gm)).map((m) => Number(m[1]))
+    )
+  ).sort((a, b) => a - b);
+
+  // Verificar continuidad 1..N
+  for (let i = 0; i < questionNumbers.length; i++) {
+    if (questionNumbers[i] !== i + 1) {
+      issues.push(`Numeración discontinua en preguntas: se esperaba ${i + 1} y apareció ${questionNumbers[i]}.`);
+      break;
+    }
+  }
+
+  // Extraer números de ítems en clave/solucionario (detecta también sub-ítems erróneos tipo 14a)
+  const keyNumbers: number[] = [];
+  const subKeyMatches = Array.from(teacherBody.matchAll(/^\s*(\d{1,2}[a-z])\s*[\.\:\)\-]/gim)).map((m) => m[1]);
+  if (subKeyMatches.length > 0) {
+    issues.push(`La clave contiene sub-ítems (${subKeyMatches.join(', ')}) que no corresponden a la numeración continua del examen.`);
+  }
+  for (const m of teacherBody.matchAll(/^\s*(?:\*{0,2})(\d{1,2})(?:\*{0,2})\s*[\.\:\)\-]\s*[A-Ea-eVvFf\d]/gm)) {
+    const n = Number(m[1]);
+    if (!keyNumbers.includes(n)) keyNumbers.push(n);
+  }
+  keyNumbers.sort((a, b) => a - b);
+
+  const missingKeys = teacherBody
+    ? questionNumbers.filter((q) => !keyNumbers.includes(q))
+    : [];
+  const extraKeys = teacherBody
+    ? keyNumbers.filter((k) => !questionNumbers.includes(k))
+    : [];
+
+  if (missingKeys.length > 0) {
+    issues.push(`Faltan claves para las preguntas: ${missingKeys.join(', ')}.`);
+  }
+  if (extraKeys.length > 0) {
+    issues.push(`La clave incluye ítems inexistentes en el examen: ${extraKeys.join(', ')}.`);
+  }
+
+  const keysValid = subKeyMatches.length === 0 && missingKeys.length === 0 && extraKeys.length === 0;
+
+  return {
+    isExam,
+    declaredTotal,
+    computedSectionSum,
+    computedItemSum,
+    scoreValid,
+    questionNumbers,
+    keyNumbers,
+    missingKeys,
+    extraKeys,
+    keysValid,
+    issues,
+  };
+}
+
 /**
  * Normaliza y repara deterministicamente el texto de salida para Word / PDF
  */
@@ -258,6 +383,33 @@ export function validateAndNormalizeDocumentOutput(raw: string): DocumentContrac
     content = content.replace(/(?:```chart\b|\bchart\s*\{)[\s\S]*?\}\s*(?:```)?/gi, '');
     content = content.replace(/\{\s*"type"\s*:\s*"(?:line|bar|pie)"[\s\S]*?\}/gi, '');
     fixes.push('Se eliminaron fragmentos residuales de código JSON en texto de actividades.');
+  }
+
+  // 7. Separación determinista de encabezados de sección pegados al final de una línea (ej. "...así que II. EJERCICIOS PRÁCTICOS:")
+  const gluedSectionRegex =
+    /([^\n|])\s+((?:[IVX]{1,4}\.\s+(?:EJERCICIOS|PREGUNTAS|COMPRENSI[ÓO]N|APLICACI[ÓO]N|RAZONAMIENTO|AUTOEVALUACI[ÓO]N|RETO\s+EXTRA|DATOS\s+INFORMATIVOS|PROP[ÓO]SITOS?|SECUENCIA|MATERIALES)[^\n|]{0,70})|(?:RECOMENDACIONES\s+PEDAG[ÓO]GICAS\s*:|SOLUCIONARIO(?:\s+Y\s+MATRIZ)?\s*:?))/gi;
+  if (gluedSectionRegex.test(content)) {
+    content = content.replace(gluedSectionRegex, '$1\n\n## $2');
+    fixes.push('Se separaron encabezados de sección que estaban pegados al final de una oración.');
+  }
+
+  // 8. Limpieza editorial: erratas, fugas de chat/IA, atribución falsa CC-MINEDU y casillas reales
+  const beforeEditorial = content;
+  content = content
+    .replace(/\bVERDERO\s+O\s+FALSO\b/gi, 'VERDADERO O FALSO')
+    .replace(/\bTIPO\s*\(\s*\)/gi, 'TIPO')
+    .replace(/\[\s*\]/g, '☐')
+    .replace(/^[ \t]*¿Necesitas\s+(?:ajustar|que|agregar|alg[uú]n|otro)[^\n]*$/gim, '')
+    .replace(/^[ \t]*Versi[oó]n\s+imprimible\s+optimizada[^\n]*$/gim, '')
+    .replace(/\[Texto\s+de\s+\d+\s+palabras[^\]]*\]/gi, '')
+    .replace(/^[ \t]*Nota\s*:\s*Texto\s+argumentativo\s+completo\s+incluido\s+al\s+dorso[^\n]*$/gim, '')
+    .replace(/^[ \t]*Material\s+desarrollado\s+bajo\s+licencia\s+Creative\s+Commons[^\n]*$/gim, '')
+    .replace(/\bAdministrador\s+Principal\b/gi, '____________________')
+    .replace(/\bDIRECTORA\s+DOCENTE\s+DEL\s+[AÁ]REA\b/gi, 'DOCENTE DEL ÁREA')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  if (content !== beforeEditorial) {
+    fixes.push('Se eliminaron fugas de chat/IA, erratas editoriales y atribuciones falsas, y se estandarizaron casillas (☐).');
   }
 
   // 4. Conteo de ejercicios y verificación de clave de respuestas

@@ -4637,14 +4637,8 @@ export async function downloadWordDoc(
     const parsed = parsePracticeContent(cleanContent)
     if (parsed.exercises.length >= 2) {
       for (const ex of parsed.exercises) {
-        const effectiveSvg =
-          ex.svgGraphic || (ex.diagram ? synthesizeDiagramSvg(ex.diagram, ex.statement) : null)
-        if (effectiveSvg) {
-          const pngRes = await svgToHighResPngBuffer(effectiveSvg, 800, 500)
-          if (pngRes) {
-            ex.pngBuffer = pngRes.buffer
-            ex.pngDataUrl = pngRes.dataUrl
-          }
+        if (ex.diagram && !ex.svgGraphic) {
+          ex.statement = `${ex.statement}\n[Nota para el docente: Insertar aquí la imagen correspondiente (${ex.diagram})]`
         }
       }
       const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
@@ -6226,14 +6220,8 @@ async function buildPdfDocInstance(
     const parsed = parsePracticeContent(cleanContent)
     if (parsed.exercises.length >= 2) {
       for (const ex of parsed.exercises) {
-        const effectiveSvg =
-          ex.svgGraphic || (ex.diagram ? synthesizeDiagramSvg(ex.diagram, ex.statement) : null)
-        if (effectiveSvg) {
-          const pngRes = await svgToHighResPngBuffer(effectiveSvg, 800, 500)
-          if (pngRes) {
-            ex.pngBuffer = pngRes.buffer
-            ex.pngDataUrl = pngRes.dataUrl
-          }
+        if (ex.diagram && !ex.svgGraphic) {
+          ex.statement = `${ex.statement}\n[Nota para el docente: Insertar aquí la imagen correspondiente (${ex.diagram})]`
         }
       }
       const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)

@@ -50,6 +50,7 @@ import {
   docKindLabel,
   EditorialMeta,
 } from './docxTemplates'
+import { buildStudentExamPdf } from './pdfTemplates'
 
 export interface DocFormatOptions {
   fontFamilyCss?: string
@@ -6174,6 +6175,35 @@ async function buildPdfDocInstance(
   options?: DocFormatOptions
 ): Promise<{ pdf: jsPDF; downloadFilename: string }> {
   const downloadFilename = buildSafeDownloadFilename(filename || title, 'pdf', 'Documento_Pedagogico')
+  const editorialKind = detectEditorialDocKind(content, title)
+
+  // 0. Exámenes: formato editorial 1:1 idéntico al Word (sin clave ni matriz de especificaciones)
+  if (editorialKind === 'EXAMEN') {
+    const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
+    const letterhead = getSavedLetterhead()
+    const schoolName = letterhead?.firmName || eduMeta.schoolName || ''
+    const teacherName = letterhead?.attorneyName || eduMeta.teacherName || ''
+
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: 'a4',
+    })
+    buildStudentExamPdf(
+      pdf,
+      content,
+      {
+        title: title || filename || 'Evaluación Escrita',
+        schoolName,
+        teacherName,
+        area: eduMeta.area,
+        grade: eduMeta.grade,
+        year: eduMeta.year,
+      },
+      title || filename
+    )
+    return { pdf, downloadFilename }
+  }
 
   // 1. Detección de Práctica Dirigida / Ficha de Ejercicios en 1 o 2 Columnas para PDF
   if (isPracticeDoc(content, title)) {

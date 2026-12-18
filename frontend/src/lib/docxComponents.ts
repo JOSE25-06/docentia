@@ -202,7 +202,7 @@ export function studentInfoBox(meta: {
         cantSplit: true,
         children: [
           makeCell('Apellidos y nombres', null, 42, col1 + col2, 2),
-          makeCell('Fecha', meta.date || '   /   / 2026', 10, col3),
+          makeCell('Fecha', meta.date || '\u00A0\u00A0/\u00A0\u00A0/\u00A02026', 10, col3),
         ],
       }),
       new TableRow({
@@ -500,7 +500,18 @@ export function trueFalseQuestion(
         style: DOCX_STYLE_IDS.answerLine,
         indent: { left: DESIGN_TOKENS.indents.questionHangingTwips },
         keepNext: i < justificationLines - 1,
-        children: [],
+        children:
+          i === 0
+            ? [
+                new TextRun({
+                  text: 'Justificación: ',
+                  font: fonts.primary,
+                  size: sizesHalfPt.instructions,
+                  italics: true,
+                  color: colors.grayMedium,
+                }),
+              ]
+            : [],
       })
     )
   }
@@ -564,33 +575,171 @@ export function openQuestion(
   return out
 }
 
+export function readingBox(title: string | null, paragraphsText: string[]): Table {
+  const { page, colors, borders, indents, fonts, sizesHalfPt, spacing } = DESIGN_TOKENS
+  const totalW = page.usableWidthDxa
+  const borderLeft = { style: BorderStyle.SINGLE, size: 18, color: colors.navy }
+  const borderThin = { style: BorderStyle.SINGLE, size: borders.tableSize, color: colors.border }
+
+  const children: Paragraph[] = []
+  if (title) {
+    children.push(
+      new Paragraph({
+        spacing: { before: 0, after: 80, line: spacing.line150 },
+        keepNext: true,
+        children: [
+          new TextRun({
+            text: cleanInlineText(title),
+            font: fonts.primary,
+            size: sizesHalfPt.body,
+            bold: true,
+            color: colors.navy,
+          }),
+        ],
+      })
+    )
+  }
+
+  paragraphsText.forEach((pText, idx) => {
+    const isLast = idx === paragraphsText.length - 1
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        spacing: { before: 0, after: isLast ? 0 : 120, line: spacing.line150 },
+        children: buildRuns(pText, { size: sizesHalfPt.body }),
+      })
+    )
+  })
+
+  return new Table({
+    width: { size: totalW, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    columnWidths: [totalW],
+    rows: [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          new TableCell({
+            width: { size: totalW, type: WidthType.DXA },
+            shading: { fill: colors.grayLight, type: ShadingType.CLEAR },
+            margins: {
+              top: indents.cellPaddingTwips * 1.5,
+              bottom: indents.cellPaddingTwips * 1.5,
+              left: indents.cellPaddingTwips * 2,
+              right: indents.cellPaddingTwips * 2,
+            },
+            borders: {
+              left: borderLeft,
+              top: borderThin,
+              right: borderThin,
+              bottom: borderThin,
+            },
+            children,
+          }),
+        ],
+      }),
+    ],
+  })
+}
+
 export function matchingTable(
   consigna: string,
   headers: string[],
   rows: string[][],
-  pointsLabel?: string
+  pointsLabel?: string,
+  useAutoNumbering = true,
+  addAnswerColumn = true
 ): (Paragraph | Table)[] {
+  const { fonts, sizesHalfPt, colors, page, spacing, indents } = DESIGN_TOKENS
   const p = new Paragraph({
-    style: DOCX_STYLE_IDS.bodyText,
+    style: DOCX_STYLE_IDS.question,
+    numbering: useAutoNumbering ? { reference: DOCX_NUMBERING_REFS.questions, level: 0 } : undefined,
+    spacing: { before: spacing.betweenQuestionsPt, after: spacing.afterQuestionPt, line: spacing.line150 },
     keepNext: true,
     keepLines: true,
-    tabStops: pointsLabel ? [{ type: TabStopType.RIGHT, position: DESIGN_TOKENS.page.usableWidthDxa }] : undefined,
+    tabStops: pointsLabel ? [{ type: TabStopType.RIGHT, position: page.usableWidthDxa }] : undefined,
     children: [
-      ...buildRuns(cleanInlineText(consigna), { bold: true, size: DESIGN_TOKENS.sizesHalfPt.body }),
+      ...buildRuns(cleanInlineText(consigna), { bold: true, size: sizesHalfPt.question }),
       ...(pointsLabel
         ? [
           new TextRun({
             text: `\t(${pointsLabel})`,
-            font: DESIGN_TOKENS.fonts.primary,
-            size: DESIGN_TOKENS.sizesHalfPt.instructions,
-            color: DESIGN_TOKENS.colors.grayMedium,
+            font: fonts.primary,
+            size: sizesHalfPt.instructions,
+            color: colors.grayMedium,
           }),
         ]
         : []),
     ],
   })
 
-  return [p, dataTable(headers, rows)]
+  // Disposición escolar limpia sin bordes de tabla (2 columnas con espacio (   ) para relacionar)
+  const indentW = indents.optionLeftTwips
+  const colLeftW = Math.floor((page.usableWidthDxa - indentW) * 0.44)
+  const colRightW = page.usableWidthDxa - indentW - colLeftW
+
+  const borderlessRows: TableRow[] = rows.map((r, idx) => {
+    const leftRaw = (r[0] || '').trim()
+    const rightRaw = (r[1] || '').trim()
+    const leftLabel = /^\d+[.)]\s+/.test(leftRaw) ? leftRaw : `${idx + 1}. ${leftRaw}`
+    const letter = String.fromCharCode(97 + idx)
+    const rightText = addAnswerColumn
+      ? `(     )  ${letter}) ${rightRaw}`
+      : `${letter}) ${rightRaw}`
+
+    return new TableRow({
+      cantSplit: true,
+      children: [
+        new TableCell({
+          width: { size: indentW, type: WidthType.DXA },
+          borders: NO_CELL_BORDERS,
+          children: [new Paragraph({ spacing: { before: 0, after: 0 }, children: [] })],
+        }),
+        new TableCell({
+          width: { size: colLeftW, type: WidthType.DXA },
+          borders: NO_CELL_BORDERS,
+          margins: { top: 40, bottom: 40, left: 0, right: 80 },
+          children: [
+            new Paragraph({
+              style: DOCX_STYLE_IDS.bodyText,
+              spacing: { before: 0, after: spacing.betweenOptionsPt, line: spacing.line150 },
+              children: buildRuns(leftLabel, { size: sizesHalfPt.option, bold: true }),
+            }),
+          ],
+        }),
+        new TableCell({
+          width: { size: colRightW, type: WidthType.DXA },
+          borders: NO_CELL_BORDERS,
+          margins: { top: 40, bottom: 40, left: 80, right: 0 },
+          children: [
+            new Paragraph({
+              style: DOCX_STYLE_IDS.bodyText,
+              spacing: { before: 0, after: spacing.betweenOptionsPt, line: spacing.line150 },
+              children: buildRuns(rightText, { size: sizesHalfPt.option }),
+            }),
+          ],
+        }),
+      ],
+    })
+  })
+
+  const layoutTable = new Table({
+    width: { size: page.usableWidthDxa, type: WidthType.DXA },
+    layout: TableLayoutType.FIXED,
+    columnWidths: [indentW, colLeftW, colRightW],
+    borders: NO_TABLE_BORDERS,
+    rows: borderlessRows,
+  })
+
+  return [
+    p,
+    layoutTable,
+    new Paragraph({
+      style: DOCX_STYLE_IDS.bodyText,
+      spacing: { before: 0, after: spacing.afterLastOptionPt },
+      children: [],
+    }),
+  ]
 }
 
 export function figure(

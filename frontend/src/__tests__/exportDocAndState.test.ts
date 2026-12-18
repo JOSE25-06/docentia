@@ -15,6 +15,7 @@ import {
   buildTeacherSolutionDocx,
   buildEditorialDocx,
 } from '../lib/docxTemplates'
+import { buildStudentExamPdf } from '../lib/pdfTemplates'
 
 describe('Frontend Document Parsing, Word (.docx) & PDF (.pdf) Export Verification', () => {
   it('excludes teacher recommendations, time estimates, and theory bullets from exam questions while preserving reading passages', () => {
@@ -267,5 +268,17 @@ d) Ballena jorobada
     const splitLong = splitExamAndTeacherMaterial(longHeaderExam)
     expect(splitLong.studentContent).not.toContain('MATRIZ DE ESPECIFICACIONES')
     expect(splitLong.studentContent).toContain('EXAMEN DE CIENCIA Y TECNOLOGÍA')
+
+    const examPdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+    buildStudentExamPdf(examPdf, longHeaderExam, {
+      title: 'Examen de Ciencia y Tecnología',
+      schoolName: 'I.E. Nuevo Horizonte',
+      area: 'Ciencia y Tecnología',
+      grade: '2.° "A" - Secundaria',
+      year: '2026',
+    })
+    const examPdfRaw = examPdf.output()
+    expect(examPdfRaw.startsWith('%PDF-')).toBe(true)
+    expect(examPdf.getNumberOfPages()).toBeGreaterThanOrEqual(1)
   })
 })

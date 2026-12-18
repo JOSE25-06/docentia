@@ -22,6 +22,7 @@ import {
   matchingTable,
   mcQuestion,
   openQuestion,
+  readingBox,
   rubricTable,
   sectionHeader,
   signatureBlock,
@@ -450,12 +451,17 @@ export function buildEditorialDocx(
       let statement = qMatch[2].trim()
       const collectedOptions: string[] = []
       let j = i + 1
-      let isTF = inTrueFalseSection || /\(\s*\)\s*(?:Justificaci[oó]n\s*:.*)?$/i.test(statement)
+      let isTF =
+        inTrueFalseSection ||
+        /verdadero\s*(?:\(\s*v\s*\))?\s*o\s*falso/i.test(statement) ||
+        /\(\s*\)\s*(?:Justificaci[oó]n\s*:.*)?$/i.test(statement)
       let openLines = /Justificaci[oó]n\s*:/i.test(statement) ? 1 : 0
       statement = statement
         .replace(/\(\s*\)\s*(?:Justificaci[oó]n\s*:[\s_.]*)?$/i, '')
         .replace(/\s*Justificaci[oó]n\s*:[\s_.]*$/i, '')
         .trim()
+
+      let collectedTable: { headers: string[]; rows: string[][] } | null = null
 
       while (j < lines.length) {
         const nxt = lines[j].trim()
@@ -464,6 +470,12 @@ export function buildEditorialDocx(
           continue
         }
         const nxtPlain = nxt.replace(/\*{1,3}/g, '').trim()
+        if (nxt.startsWith('|') && collectedOptions.length === 0) {
+          const parsedTbl = parseMarkdownTable(lines, j)
+          collectedTable = { headers: parsedTbl.headers, rows: parsedTbl.rows }
+          j = parsedTbl.endIdx + 1
+          break
+        }
         if (/^[a-eA-E][.)]\s+/.test(nxtPlain)) {
           collectedOptions.push(nxtPlain)
           j++
@@ -482,12 +494,33 @@ export function buildEditorialDocx(
           i = j
           break
         }
+        if (
+          isTF &&
+          collectedOptions.length === 0 &&
+          !collectedTable &&
+          !/^(?:\d{1,2}[.)]\s+|#{1,3}\s+|[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ])/.test(nxtPlain)
+        ) {
+          statement = `${statement} — ${nxtPlain}`
+          j++
+          continue
+        }
         break
       }
 
       if (i !== j) {
         i = j - 1
-        if (collectedOptions.length >= 2) {
+        if (collectedTable && collectedTable.headers.length > 0) {
+          children.push(
+            ...matchingTable(
+              statement,
+              collectedTable.headers,
+              collectedTable.rows,
+              undefined,
+              true,
+              kind === 'EXAMEN' || kind === 'FICHA_TRABAJO'
+            )
+          )
+        } else if (collectedOptions.length >= 2) {
           children.push(...mcQuestion(null, statement, collectedOptions, undefined, true))
         } else if (isTF) {
           children.push(...trueFalseQuestion(null, statement.replace(/\(\s*\)\s*$/, ''), openLines, undefined, true))
@@ -506,6 +539,35 @@ export function buildEditorialDocx(
     if (/^FIRMA\s+DEL\s+DOCENTE\b/i.test(plain)) {
       children.push(signatureBlock('Firma del docente'))
       continue
+    }
+
+    // Bloque de lectura destacado (ej. "Lee atentamente el siguiente texto..." o "Texto de lectura:")
+    if (
+      (kind === 'EXAMEN' || kind === 'FICHA_TRABAJO' || kind === 'LECTURA') &&
+      /^(?:Lee\s+atentamente\s+el\s+siguiente\s+texto|Texto\s+(?:de\s+lectura|argumentativo|\d+)\s*:)/i.test(plain)
+    ) {
+      const readingTitle = plain
+      const readingParas: string[] = []
+      let rj = i + 1
+      while (rj < lines.length) {
+        const rLine = lines[rj].trim()
+        if (!rLine) {
+          rj++
+          continue
+        }
+        const rPlain = rLine.replace(/\*{1,3}/g, '').trim()
+        if (/^(?:\d{1,2}[.)]\s+|#{1,3}\s+|[IVXLCDM]+\.\s+[A-ZÁÉÍÓÚÑ])/.test(rPlain)) {
+          break
+        }
+        readingParas.push(rLine)
+        rj++
+      }
+      if (readingParas.length > 0) {
+        children.push(readingBox(readingTitle, readingParas))
+        children.push(new Paragraph({ style: DOCX_STYLE_IDS.bodyText, spacing: { before: 0, after: 120 }, children: [] }))
+        i = rj - 1
+        continue
+      }
     }
 
     // Párrafo normal de lectura, cuerpo o clave de solucionario

@@ -5,7 +5,7 @@ import {
   X, FileText, Download, FileDown, Check, Sliders, Eye, School,
   User, Calendar, BookOpen, Layers, Lightbulb
 } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
+import { SafeMarkdown as ReactMarkdown } from '@/components/SafeMarkdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'

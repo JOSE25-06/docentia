@@ -15,7 +15,7 @@ import {
   GraduationCap, Grid, SlidersHorizontal, Sparkles, Calculator, FlaskConical, Compass, Lightbulb,
   Award, Leaf, CheckCircle2, Palette, type LucideIcon
 } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
+import { SafeMarkdown as ReactMarkdown } from '@/components/SafeMarkdown'
 import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import rehypeKatex from 'rehype-katex'

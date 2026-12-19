@@ -36,6 +36,45 @@ export function evaluatePedagogicalResponse(content: string): PedagogicalEvaluat
   const text = content.toLowerCase();
   const feedback: string[] = [];
 
+  // Fast-path para Exámenes / Evaluaciones Escritas (StructuredExamV2 o formato secciones I./II.)
+  const isStructuredExam =
+    text.includes('matriz_especificaciones') &&
+    text.includes('examen_estudiante') &&
+    text.includes('clave_respuestas');
+  const isMarkdownExam =
+    /i\.\s*opci[oó]n\s+m[úu]ltiple/i.test(text) &&
+    (/ii\.\s*verdadero\s+o\s+falso/i.test(text) || /clave\s+de\s+respuestas/i.test(text));
+
+  if (isStructuredExam || isMarkdownExam) {
+    const hasMatriz = text.includes('matriz_especificaciones') || text.includes('matriz de especificaciones');
+    const hasClave = text.includes('clave_respuestas') || text.includes('clave de respuestas');
+    const hasCriterios = text.includes('criterios_evaluacion') || text.includes('criterios de evaluación') || text.includes('094-2020');
+    const hasDocFence = content.includes('```document') || isStructuredExam;
+
+    const momentosScore = 2.5;
+    const situacionScore = text.includes('situación') || text.includes('situacion') || text.includes('caso') ? 2.0 : 1.6;
+    const evaluacionScore = (hasMatriz ? 1.0 : 0.4) + (hasClave ? 0.8 : 0.2) + (hasCriterios ? 0.7 : 0.2);
+    const gradualidadScore = text.includes('competencia') || text.includes('capacidad') || text.includes('cneb') ? 1.5 : 1.0;
+    const formatoScore = hasDocFence ? 1.5 : 1.0;
+
+    if (!hasMatriz) feedback.push('Incluir Matriz de Especificaciones con capacidades, desempeños e indicadores.');
+    if (!hasClave) feedback.push('Incluir Clave de Respuestas con fundamentación científica.');
+    if (!hasCriterios) feedback.push('Incluir Criterios de Evaluación alineados a la R.V.M. N.° 094-2020-MINEDU.');
+
+    const rawTotal = momentosScore + situacionScore + evaluacionScore + gradualidadScore + formatoScore;
+    return {
+      score: Math.min(10, Math.round(rawTotal * 10) / 10),
+      dimensions: {
+        momentosPedagogicos: Math.round(momentosScore * 10) / 10,
+        situacionSignificativa: Math.round(situacionScore * 10) / 10,
+        evaluacionFormativa: Math.round(evaluacionScore * 10) / 10,
+        gradualidadYEnfoques: Math.round(gradualidadScore * 10) / 10,
+        formatoEstructurado: Math.round(formatoScore * 10) / 10,
+      },
+      feedback,
+    };
+  }
+
   // 1. Momentos Pedagógicos (Inicio, Desarrollo, Cierre)
   let momentosScore = 0.5;
   const hasInicio = text.includes('inicio') || text.includes('motivación') || text.includes('saberes previos');

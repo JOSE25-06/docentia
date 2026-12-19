@@ -2401,7 +2401,7 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
     }
 
     // 🛡️ Contrato de Salida Estricto (BAML / Zod Style): Validar y normalizar formato Word/PDF
-    if (assistantMessage && assistantMessage.includes('```')) {
+    if (assistantMessage && (assistantMessage.includes('```') || isExamQuery || assistantMessage.includes('matriz_especificaciones'))) {
       const contractReport = validateAndNormalizeDocumentOutput(assistantMessage);
       assistantMessage = contractReport.cleanOutput;
       if (contractReport.fixesApplied.length > 0) {

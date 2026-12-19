@@ -453,5 +453,27 @@ b) Lobo marino`
     expect(previewMd).toContain('## 4. CRITERIOS DE EVALUACIÓN')
     expect(previewMd).not.toContain('"matriz_especificaciones"')
     expect(previewMd).not.toContain('"clave_respuestas"')
+
+    // Inspección real del XML interno del .docx generado (word/document.xml)
+    const JSZip = (await import('jszip')).default
+    const zip = await JSZip.loadAsync(buf)
+    const docXml = await zip.file('word/document.xml')?.async('string')
+    expect(docXml).toBeTruthy()
+    const plainXmlText = docXml!.replace(/<[^>]+>/g, '')
+    // 1) Exactamente 1 recuadro de Apellidos y nombres (sin duplicación)
+    expect((plainXmlText.match(/Apellidos y nombres:/g) || []).length).toBe(1)
+    // 2) Saltos de página explícitos separando los 4 bloques (pageBreakBefore o w:br)
+    expect((docXml!.match(/pageBreakBefore|w:br[^>]*w:type="page"/g) || []).length).toBeGreaterThanOrEqual(3)
+    // 3) Opciones de Opción Múltiple presentes (a), b), c), d))
+    expect(plainXmlText).toContain('a) Zorro')
+    expect(plainXmlText).toContain('b) Humedad')
+    // 4) Verdadero o Falso sin duplicar ( V ) ( F )
+    expect(plainXmlText).toContain('Justificación:')
+    expect(plainXmlText).not.toContain('( V ) ( F )')
+    // 5) Placeholder de imagen único
+    expect((plainXmlText.match(/Espacio para insertar imagen/g) || []).length).toBe(1)
+    // 6) Cero JSON crudo ni fugas de IA
+    expect(plainXmlText).not.toContain('matriz_especificaciones')
+    expect(plainXmlText).not.toContain('No puedo generar')
   })
 })

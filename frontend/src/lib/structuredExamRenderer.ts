@@ -97,6 +97,86 @@ function ptsSuffix(q: { puntaje?: number }, tipo: 'competencias' | 'vigesimal'):
   return tipo === 'vigesimal' && typeof q.puntaje === 'number' && q.puntaje > 0 ? `  (${q.puntaje} pts)` : ''
 }
 
+function formatPts(pts?: number | null): string {
+  if (typeof pts !== 'number' || !Number.isFinite(pts) || pts <= 0) return '-'
+  return pts === 1 ? '1 pt' : `${pts} pts`
+}
+
+function resolveQuestionScores(exam: StructuredExamV2): number[] {
+  const flatQuestions = exam.examen_estudiante.secciones.flatMap((s) => s.preguntas || [])
+  return exam.matriz_especificaciones.filas.map((f, idx) => {
+    const q = flatQuestions[idx] as { puntaje?: number } | undefined
+    const k = exam.clave_respuestas[idx] as { puntaje?: number } | undefined
+    const raw = f.puntaje ?? q?.puntaje ?? k?.puntaje
+    return typeof raw === 'number' && Number.isFinite(raw) ? raw : 0
+  })
+}
+
+export interface ParsedMarkdownTable {
+  headers: string[]
+  rows: string[][]
+}
+
+/**
+ * Extrae bloques de tablas Markdown (líneas consecutivas que empiezan y terminan con `|`,
+ * tolerando separadores mal formados como `|:--:--:--|` o `|---|---|`) y devuelve el texto
+ * limpio sin pipes crudos junto con las tablas parseadas.
+ */
+export function extractMarkdownTables(text: string): { cleanText: string; tables: ParsedMarkdownTable[] } {
+  if (!text || !text.includes('|')) {
+    return { cleanText: text, tables: [] }
+  }
+  const lines = text.split(/\r?\n/)
+  const cleanLines: string[] = []
+  const tables: ParsedMarkdownTable[] = []
+  const isPipeRow = (line: string) => {
+    const t = line.trim()
+    return t.startsWith('|') && t.endsWith('|') && t.length >= 2
+  }
+  const isSeparatorRow = (line: string) => {
+    const t = line.trim()
+    return /^\|[\s:-]+(?:\|[\s:-]+)*\|$/.test(t) && t.includes('-')
+  }
+  const splitCells = (line: string) =>
+    line
+      .trim()
+      .slice(1, -1)
+      .split('|')
+      .map((c) => c.trim())
+
+  let i = 0
+  while (i < lines.length) {
+    if (isPipeRow(lines[i])) {
+      const block: string[] = []
+      while (i < lines.length && isPipeRow(lines[i])) {
+        block.push(lines[i])
+        i++
+      }
+      if (block.length >= 2) {
+        const headers = splitCells(block[0])
+        const rows: string[][] = []
+        for (let r = 1; r < block.length; r++) {
+          if (isSeparatorRow(block[r])) continue
+          rows.push(splitCells(block[r]))
+        }
+        if (headers.length > 0 && rows.length > 0) {
+          tables.push({ headers, rows })
+          continue
+        }
+      }
+      cleanLines.push(...block)
+    } else {
+      cleanLines.push(lines[i])
+      i++
+    }
+  }
+
+  return {
+    cleanText: cleanLines.join('\n').replace(/\n{3,}/g, '\n\n').trim(),
+    tables,
+  }
+}
+
 /** Texto enriquecido de la clave: fundamentación + procedimiento + errores frecuentes + criterios de puntaje. */
 function keyDetail(k: StructuredExamV2['clave_respuestas'][number]): string {
   const parts = [k.fundamentacion_cientifica]
@@ -879,6 +959,7 @@ export function buildStructuredExamPdf(
 
   drawSectionTitle('2. Matriz de especificaciones')
   const isVigesimal = exam.examen_estudiante.tipo_evaluacion === 'vigesimal'
+  const resolvedScores = resolveQuestionScores(exam)
   if (isVigesimal) {
     drawTable(
       ['N.°', 'Capacidad', 'Desempeño precisado', 'Indicador', 'Dificultad / Nivel', 'Puntaje', 'Evidencia'],
@@ -888,7 +969,7 @@ export function buildStructuredExamPdf(
         f.desempeno_precisado,
         f.indicador,
         levelLabel(f),
-        typeof f.puntaje === 'number' ? `${f.puntaje} pts` : '-',
+        formatPts(resolvedScores[idx]),
         f.evidencia,
       ]),
       [5, 15, 21, 21, 16, 8, 14]
@@ -1107,23 +1188,33 @@ export function buildStructuredExamPdf(
         drawTable(['Columna A', 'Rpta.', 'Columna B'], rows, [42, 12, 46])
       } else {
         const lCount = Math.min(6, Math.max(4, q.lineas_respuesta || 4))
-        const qLines = pdf.splitTextToSize(`${qNum}. ${q.enunciado}${ptsSuffix(q, ex.tipo_evaluacion)}`, usableW)
+        const { cleanText, tables: mdTables } = extractMarkdownTables(q.enunciado)
+        const qLines = pdf.splitTextToSize(`${qNum}. ${cleanText}${ptsSuffix(q, ex.tipo_evaluacion)}`, usableW)
         ensureSpace(qLines.length * lhQ + lCount * 7.5 + 5)
         pdf.text(qLines, margin, y + 4)
         y += qLines.length * lhQ + 2
-        if (q.tabla_datos && Array.isArray(q.tabla_datos.columnas) && q.tabla_datos.columnas.length > 0 && Array.isArray(q.tabla_datos.filas) && q.tabla_datos.filas.length > 0) {
-          if (q.tabla_datos.titulo) {
-            ensureSpace(14)
-            pdf.setFont('helvetica', 'bold')
-            pdf.setFontSize(9.5)
-            pdf.setTextColor(...RGB.navy)
-            pdf.text(q.tabla_datos.titulo, margin, y + 3.5)
-            y += 5.5
+        if (q.tabla_datos) {
+          const cols = q.tabla_datos.columnas || (q.tabla_datos as { encabezados?: string[] }).encabezados || []
+          if (cols.length > 0 && Array.isArray(q.tabla_datos.filas) && q.tabla_datos.filas.length > 0) {
+            if (q.tabla_datos.titulo) {
+              ensureSpace(14)
+              pdf.setFont('helvetica', 'bold')
+              pdf.setFontSize(9.5)
+              pdf.setTextColor(...RGB.navy)
+              pdf.text(q.tabla_datos.titulo, margin, y + 3.5)
+              y += 5.5
+            }
+            const colCount = cols.length
+            const pct = Math.floor(100 / colCount)
+            const colPcts = cols.map((_, idx) => (idx === colCount - 1 ? 100 - pct * (colCount - 1) : pct))
+            drawTable(cols, q.tabla_datos.filas, colPcts)
           }
-          const colCount = q.tabla_datos.columnas.length
+        }
+        for (const tbl of mdTables) {
+          const colCount = tbl.headers.length
           const pct = Math.floor(100 / colCount)
-          const colPcts = q.tabla_datos.columnas.map((_, idx) => (idx === colCount - 1 ? 100 - pct * (colCount - 1) : pct))
-          drawTable(q.tabla_datos.columnas, q.tabla_datos.filas, colPcts)
+          const colPcts = tbl.headers.map((_, idx) => (idx === colCount - 1 ? 100 - pct * (colCount - 1) : pct))
+          drawTable(tbl.headers, tbl.rows, colPcts)
         }
         pdf.setDrawColor(...RGB.border)
         pdf.setLineWidth(0.25)
@@ -1171,13 +1262,17 @@ export function buildStructuredExamPdf(
       [22, 24, 54]
     )
 
+    const totalScore = resolvedScores.reduce((acc, s) => acc + s, 0) || ex.puntaje_total || 20
     drawTable(
       ['N.°', 'Criterio / Indicador de evaluación', 'Puntaje máx.'],
-      exam.matriz_especificaciones.filas.map((f, idx) => [
-        String(f.numero ?? idx + 1),
-        f.indicador || f.desempeno_precisado,
-        typeof f.puntaje === 'number' ? `${f.puntaje} pts` : '-',
-      ]),
+      [
+        ...exam.matriz_especificaciones.filas.map((f, idx) => [
+          String(f.numero ?? idx + 1),
+          f.indicador || f.desempeno_precisado,
+          formatPts(resolvedScores[idx]),
+        ]),
+        ['', 'TOTAL', formatPts(totalScore)],
+      ],
       [10, 72, 18]
     )
   } else {

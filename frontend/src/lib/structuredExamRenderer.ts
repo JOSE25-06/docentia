@@ -1090,3 +1090,129 @@ export function buildStructuredExamPdf(
     pdf.text(`Página ${p} de ${totalPages}`, margin + usableW, 287, { align: 'right' })
   }
 }
+
+/**
+ * Convierte un `StructuredExamV2` validado en Markdown editorial limpio para
+ * la tarjeta de vista previa en Chat.tsx (evitando mostrar JSON crudo).
+ */
+export function structuredExamToPreviewMarkdown(exam: StructuredExamV2): string {
+  const lines: string[] = []
+  const m = exam.matriz_especificaciones
+  const ex = exam.examen_estudiante
+
+  lines.push(`# ${ex.titulo || m.titulo}`)
+  lines.push(`**Área:** ${ex.area} · **Grado/Sección:** ${ex.grado_seccion} · **Duración:** ${ex.duracion_minutos} min`)
+  if (m.competencia_cneb) {
+    lines.push(`**Competencia CNEB:** ${m.competencia_cneb}`)
+  }
+  lines.push('')
+
+  lines.push('---')
+  lines.push('## 1. MATRIZ DE ESPECIFICACIONES (USO DOCENTE)')
+  lines.push('| N.° | Capacidad | Desempeño precisado | Indicador | Dificultad | Evidencia |')
+  lines.push('|:---:|---|---|---|:---:|---|')
+  m.filas.forEach((f, idx) => {
+    const n = f.numero ?? idx + 1
+    lines.push(
+      `| ${n} | ${f.capacidad} | ${f.desempeno_precisado} | ${f.indicador} | ${f.dificultad} | ${f.evidencia} |`
+    )
+  })
+  lines.push('')
+
+  lines.push('---')
+  lines.push('## 2. EXAMEN DEL ESTUDIANTE (LISTO PARA IMPRIMIR)')
+  lines.push('| Campo | Datos del Estudiante |')
+  lines.push('|---|---|')
+  lines.push(`| **Apellidos y nombres** | _______________________________________ |`)
+  lines.push(`| **Grado y sección** | ${ex.grado_seccion} |`)
+  lines.push(`| **Área curricular** | ${ex.area} |`)
+  lines.push(`| **Duración / Fecha** | ${ex.duracion_minutos} minutos · Fecha: ____ / ____ / 2026 |`)
+  lines.push('')
+
+  if (ex.instrucciones?.length) {
+    lines.push('**Instrucciones:**')
+    ex.instrucciones.forEach((inst) => lines.push(`- ${inst}`))
+    lines.push('')
+  }
+
+  let qCounter = 0
+  for (const sec of ex.secciones || []) {
+    lines.push(`### ${sec.titulo}`)
+    if (sec.caso_lectura?.texto) {
+      if (sec.caso_lectura.titulo) lines.push(`> **${sec.caso_lectura.titulo}**`)
+      lines.push(`> ${sec.caso_lectura.texto}`)
+      lines.push('')
+    }
+    if (sec.placeholder_imagen) {
+      lines.push(`> 🖼️ *Espacio para insertar imagen:* ${sec.placeholder_imagen}`)
+      lines.push('')
+    }
+    for (const q of sec.preguntas || []) {
+      qCounter++
+      const pts = typeof q.puntaje === 'number' ? ` *(${q.puntaje} pts)*` : ''
+      if (q.tipo === 'opcion_multiple') {
+        lines.push(`**${qCounter}.** ${q.enunciado}${pts}`)
+        const letters = ['a', 'b', 'c', 'd', 'e']
+        q.opciones.forEach((opt, i) => {
+          const cleanOpt = opt.replace(/^[a-eA-E][).]\s*/, '')
+          lines.push(`   ${letters[i] || i + 1}) ${cleanOpt}`)
+        })
+        lines.push('')
+      } else if (q.tipo === 'verdadero_falso') {
+        lines.push(`**${qCounter}.** ${q.enunciado} **(  V  ) (  F  )**${pts}`)
+        lines.push(`*Justificación:* ________________________________________________________`)
+        lines.push('')
+      } else if (q.tipo === 'relacionar') {
+        lines.push(`**${qCounter}.** ${q.consigna}${pts}`)
+        lines.push('| Columna A | Rpta | Columna B |')
+        lines.push('|---|:---:|---|')
+        const maxRows = Math.max(q.columna_izquierda.length, q.columna_derecha.length)
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+        for (let i = 0; i < maxRows; i++) {
+          const left = q.columna_izquierda[i] ? `${i + 1}. ${q.columna_izquierda[i].replace(/^\d+[.)]\s*/, '')}` : ''
+          const right = q.columna_derecha[i]
+            ? `${letters[i] || i + 1}. ${q.columna_derecha[i].replace(/^[A-Za-z][.)]\s*/, '')}`
+            : ''
+          lines.push(`| ${left} | (   ) | ${right} |`)
+        }
+        lines.push('')
+      } else {
+        lines.push(`**${qCounter}.** ${q.enunciado}${pts}`)
+        lines.push(`________________________________________________________________________`)
+        lines.push('')
+      }
+    }
+  }
+
+  lines.push('---')
+  lines.push('## 3. CLAVE DE RESPUESTAS (USO DOCENTE)')
+  lines.push('| N.° | Respuesta | Fundamentación científica | Criterio de evaluación |')
+  lines.push('|:---:|:---:|---|---|')
+  exam.clave_respuestas.forEach((k, idx) => {
+    const n = k.numero ?? idx + 1
+    lines.push(`| ${n} | **${k.respuesta_correcta}** | ${k.fundamentacion_cientifica} | ${k.criterio_evaluacion} |`)
+  })
+  lines.push('')
+
+  lines.push('---')
+  lines.push('## 4. CRITERIOS DE EVALUACIÓN Y RÚBRICA (USO DOCENTE)')
+  if (exam.criterios_evaluacion.norma_referencia) {
+    lines.push(`*Referencia normativa:* ${exam.criterios_evaluacion.norma_referencia}`)
+    lines.push('')
+  }
+  lines.push('| Nivel | Descriptor observable MINEDU |')
+  lines.push('|:---:|---|')
+  exam.criterios_evaluacion.descriptores_minedu.forEach((d) => {
+    lines.push(`| **${d.titulo ? `${d.nivel} – ${d.titulo}` : d.nivel}** | ${d.descriptor} |`)
+  })
+  if (exam.criterios_evaluacion.rubrica?.length) {
+    lines.push('')
+    lines.push('| Criterio | AD (Destacado) | A (Esperado) | B (Proceso) | C (Inicio) |')
+    lines.push('|---|---|---|---|---|')
+    exam.criterios_evaluacion.rubrica.forEach((r) => {
+      lines.push(`| **${r.criterio}** | ${r.AD} | ${r.A} | ${r.B} | ${r.C} |`)
+    })
+  }
+
+  return lines.join('\n')
+}

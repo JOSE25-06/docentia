@@ -18,6 +18,7 @@ import {
 } from '../lib/docxTemplates'
 import { buildStudentExamPdf } from '../lib/pdfTemplates'
 import { parseExamToIR } from '../lib/examDocumentIR'
+import { structuredExamToPreviewMarkdown } from '../lib/structuredExamRenderer'
 import {
   buildStructuredExamDocx,
   buildStructuredExamPdf,
@@ -444,5 +445,13 @@ b) Lobo marino`
     buildStructuredExamPdf(pdf, parsed!, { schoolName: 'I.E. Nuevo Horizonte', year: '2026' })
     expect(pdf.output().startsWith('%PDF-')).toBe(true)
     expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(4) // 4 bloques en páginas separadas
+
+    const previewMd = structuredExamToPreviewMarkdown(parsed!)
+    expect(previewMd).toContain('## 1. MATRIZ DE ESPECIFICACIONES')
+    expect(previewMd).toContain('## 2. EXAMEN DEL ESTUDIANTE')
+    expect(previewMd).toContain('## 3. CLAVE DE RESPUESTAS')
+    expect(previewMd).toContain('## 4. CRITERIOS DE EVALUACIÓN')
+    expect(previewMd).not.toContain('"matriz_especificaciones"')
+    expect(previewMd).not.toContain('"clave_respuestas"')
   })
 })

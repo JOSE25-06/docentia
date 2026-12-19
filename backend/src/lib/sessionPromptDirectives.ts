@@ -362,6 +362,11 @@ export function buildOfficialExamDirective(): string {
 DIRECTIVA SUPREMA — EXAMEN / EVALUACIÓN OFICIAL EN JSON ESTRICTO (2 CAPAS)
 ════════════════════════════════════════════════════════════════
 El docente solicita un EXAMEN / EVALUACIÓN ESCRITA.
+CAPACIDAD DE EXPORTACIÓN DE DOCENTIA (CRÍTICO):
+Esta plataforma procesa automáticamente tu bloque \`\`\`document { ...JSON... } \`\`\` y genera los archivos descargables reales Word (.docx) y PDF (.pdf) en 4 páginas/bloques separados.
+⛔ NUNCA digas "No puedo generar los archivos DOCX y PDF reales", NUNCA digas que no tienes herramientas para crear archivos, y NUNCA menciones directivas de "2 columnas".
+Si existe cualquier instrucción previa de "práctica dirigida a 2 columnas" o Markdown plano, queda ANULADA para este examen.
+
 Responde ÚNICAMENTE con un bloque \`\`\`document que contenga un JSON válido (sin texto conversacional, saludos, explicaciones ni Markdown fuera del JSON) con estos CUATRO bloques exactos:
 
 \`\`\`document

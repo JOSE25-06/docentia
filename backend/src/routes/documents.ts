@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { v4 as uuidv4 } from 'uuid';
 import { AuthRequest, requireAuth } from '../middleware/auth';
-import { validateStructuredExam, renderStructuredExamToMarkdown } from '../lib/examSchema';
+import { validateAndNormalizeStructuredExamV2 } from '../lib/examSchema';
 
 const execFileAsync = promisify(execFile);
 
@@ -24,7 +24,7 @@ export const documentsRouter = Router();
  * y opcionalmente devuelve el Markdown canónico normalizado.
  */
 documentsRouter.post('/validate-exam', requireAuth, (req: AuthRequest, res: Response) => {
-  const report = validateStructuredExam(req.body);
+  const report = validateAndNormalizeStructuredExamV2(req.body);
   if (!report.valid) {
     return res.status(422).json({
       valid: false,
@@ -32,11 +32,10 @@ documentsRouter.post('/validate-exam', requireAuth, (req: AuthRequest, res: Resp
       summary: report,
     });
   }
-  const markdown = renderStructuredExamToMarkdown(req.body);
   return res.json({
     valid: true,
     summary: report,
-    markdown,
+    normalized: report.normalized,
   });
 });
 

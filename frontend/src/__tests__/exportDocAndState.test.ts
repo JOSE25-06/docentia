@@ -18,6 +18,11 @@ import {
 } from '../lib/docxTemplates'
 import { buildStudentExamPdf } from '../lib/pdfTemplates'
 import { parseExamToIR } from '../lib/examDocumentIR'
+import {
+  buildStructuredExamDocx,
+  buildStructuredExamPdf,
+  extractStructuredExamV2,
+} from '../lib/structuredExamRenderer'
 
 describe('Frontend Document Parsing, Word (.docx) & PDF (.pdf) Export Verification', () => {
   it('excludes teacher recommendations, time estimates, and theory bullets from exam questions while preserving reading passages', () => {
@@ -356,5 +361,88 @@ b) Lobo marino`
     const allBlocks = irGrade.sections.flatMap((s) => s.blocks)
     expect(allBlocks.some((b) => b.kind === 'matching')).toBe(false)
     expect(allBlocks.some((b) => b.kind === 'table')).toBe(false)
+  })
+
+  it('renders 4-block StructuredExamV2 JSON directly to DOCX and PDF with explicit page breaks and competency mode', async () => {
+    const jsonExam = JSON.stringify({
+      matriz_especificaciones: {
+        titulo: 'Matriz de Especificaciones - Ciencia y Tecnología',
+        area: 'Ciencia y Tecnología',
+        grado_seccion: '2.° "A" - Secundaria',
+        duracion_minutos: 45,
+        competencia_cneb: 'Explica el mundo físico basándose en conocimientos sobre los seres vivos',
+        filas: [
+          { id: 'q1', capacidad: 'Comprende', desempeno_precisado: 'Identifica factores', indicador: 'Distingue abióticos', dificultad: 'Básico', evidencia: 'Marca alternativa' },
+          { id: 'q2', capacidad: 'Evalúa', desempeno_precisado: 'Justifica afirmaciones', indicador: 'Sustenta V/F', dificultad: 'Intermedio', evidencia: 'Justificación escrita' },
+          { id: 'q3', capacidad: 'Comprende', desempeno_precisado: 'Relaciona niveles', indicador: 'Asocia organismos', dificultad: 'Básico', evidencia: 'Relacionar columnas' },
+          { id: 'q4', capacidad: 'Evalúa', desempeno_precisado: 'Analiza casos', indicador: 'Explica consecuencias', dificultad: 'Avanzado', evidencia: 'Respuesta abierta' },
+        ],
+      },
+      examen_estudiante: {
+        titulo: 'Evaluación de Ciencia y Tecnología',
+        area: 'Ciencia y Tecnología',
+        grado_seccion: '2.° "A" - Secundaria',
+        duracion_minutos: 45,
+        tipo_evaluacion: 'competencias',
+        instrucciones: ['Lee con atención cada pregunta.'],
+        secciones: [
+          {
+            titulo: 'I. OPCIÓN MÚLTIPLE',
+            preguntas: [
+              { id: 'q1', tipo: 'opcion_multiple', enunciado: '¿Cuál es un factor abiótico?', opciones: ['Zorro', 'Humedad', 'Ichu', 'Caracol'] },
+            ],
+          },
+          {
+            titulo: 'II. VERDADERO O FALSO',
+            preguntas: [
+              { id: 'q2', tipo: 'verdadero_falso', enunciado: 'Todos los organismos fabrican su propio alimento.', lineas_justificacion: 2 },
+            ],
+          },
+          {
+            titulo: 'III. RELACIONA',
+            preguntas: [
+              { id: 'q3', tipo: 'relacionar', consigna: 'Relaciona organismo y nivel:', columna_izquierda: ['Ichu', 'Vicuña'], columna_derecha: ['Productor', 'Consumidor primario'] },
+            ],
+          },
+          {
+            titulo: 'IV. ANÁLISIS DE RED TRÓFICA',
+            placeholder_imagen: 'Red trófica amazónica con productores y depredadores',
+            caso_lectura: { titulo: 'Caso del río Mantaro', texto: 'Los relaves mineros afectan la cadena alimentaria.' },
+            preguntas: [
+              { id: 'q4', tipo: 'abierta', enunciado: 'Explica dos consecuencias sobre los peces.', lineas_respuesta: 4 },
+            ],
+          },
+        ],
+      },
+      clave_respuestas: [
+        { id: 'q1', respuesta_correcta: 'b) Humedad', fundamentacion_cientifica: 'Es un factor abiótico.', criterio_evaluacion: 'Distingue factores.' },
+        { id: 'q2', respuesta_correcta: 'Falso', fundamentacion_cientifica: 'Solo los autótrofos producen alimento.', criterio_evaluacion: 'Sustenta V/F.' },
+        { id: 'q3', respuesta_correcta: '1-A, 2-B', fundamentacion_cientifica: 'Ichu es productor.', criterio_evaluacion: 'Relaciona niveles.' },
+        { id: 'q4', respuesta_correcta: 'Bioacumulación y pérdida de especies.', fundamentacion_cientifica: 'Metales pesados.', criterio_evaluacion: 'Explica impactos.' },
+      ],
+      criterios_evaluacion: {
+        norma_referencia: 'R.V.M. N.° 094-2020-MINEDU',
+        descriptores_minedu: [
+          { nivel: 'AD', titulo: 'Logro destacado', descriptor: 'Explica con precisión.' },
+          { nivel: 'A', titulo: 'Logro esperado', descriptor: 'Identifica correctamente.' },
+          { nivel: 'B', titulo: 'En proceso', descriptor: 'Explicación parcial.' },
+          { nivel: 'C', titulo: 'En inicio', descriptor: 'Requiere apoyo.' },
+        ],
+        rubrica: [{ criterio: 'Explica relaciones', AD: 'Completo', A: 'Adecuado', B: 'Parcial', C: 'Inicial' }],
+      },
+    })
+
+    const parsed = extractStructuredExamV2(`\`\`\`document\n${jsonExam}\n\`\`\``)
+    expect(parsed).not.toBeNull()
+    expect(parsed?.clave_respuestas[3].numero).toBe(4)
+
+    const docx = buildStructuredExamDocx(parsed!, { schoolName: 'I.E. Nuevo Horizonte', year: '2026' })
+    const buf = await Packer.toBuffer(docx)
+    expect(buf.byteLength).toBeGreaterThan(3000)
+
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+    buildStructuredExamPdf(pdf, parsed!, { schoolName: 'I.E. Nuevo Horizonte', year: '2026' })
+    expect(pdf.output().startsWith('%PDF-')).toBe(true)
+    expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(4) // 4 bloques en páginas separadas
   })
 })

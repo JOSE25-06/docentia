@@ -7,6 +7,8 @@
  * incluso cuando se utilicen modelos compactos gratuitos.
  */
 
+import { extractStructuredExamJson, validateAndNormalizeStructuredExamV2 } from './examSchema';
+
 export interface MultipleChoiceExercise {
   numero: number;
   enunciado: string;
@@ -155,6 +157,30 @@ export function validateExamScoresAndKeys(content: string): ExamValidationResult
 export function validateAndNormalizeDocumentOutput(raw: string): DocumentContractReport {
   const fixes: string[] = [];
   let content = raw || '';
+
+  // 0. Fast-path para Examen Estructurado JSON V2 (Capa 1)
+  const structuredJson = extractStructuredExamJson(content);
+  if (structuredJson) {
+    const v2Report = validateAndNormalizeStructuredExamV2(structuredJson);
+    if (v2Report.normalized) {
+      const normalizedJson = JSON.stringify(v2Report.normalized, null, 2);
+      const cleanOutput = `\`\`\`document\n${normalizedJson}\n\`\`\``;
+      if (!v2Report.valid) {
+        fixes.push(...v2Report.errors);
+      } else {
+        fixes.push('Examen JSON V2 validado y numerado programáticamente.');
+      }
+      return {
+        isValid: v2Report.valid,
+        hasDocumentBlock: true,
+        tableCount: 0,
+        exerciseCount: v2Report.questionCount,
+        hasAnswerKey: (v2Report.normalized.clave_respuestas || []).length > 0,
+        fixesApplied: fixes,
+        cleanOutput,
+      };
+    }
+  }
 
   // 1. Limpieza de bloques de código internos anidados dentro de ```document (preservando ```svg, ```mermaid y ```chart)
   if (content.includes('```document')) {

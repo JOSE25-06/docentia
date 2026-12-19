@@ -53,6 +53,11 @@ import {
   EmbeddedFigureAsset,
 } from './docxTemplates'
 import { buildEditorialPdf, buildStudentExamPdf } from './pdfTemplates'
+import {
+  buildStructuredExamDocx,
+  buildStructuredExamPdf,
+  extractStructuredExamV2,
+} from './structuredExamRenderer'
 
 export interface DocFormatOptions {
   fontFamilyCss?: string
@@ -4597,6 +4602,29 @@ export async function downloadWordDoc(
   options?: DocFormatOptions
 ) {
   const fmt = { ...DEFAULT_LEGAL_FORMAT, ...options } as Required<DocFormatOptions>
+
+  // 0A. Capa 2 directa: Examen Estructurado JSON V2 (4 bloques con saltos de página)
+  const structuredV2 = extractStructuredExamV2(content)
+  if (structuredV2) {
+    const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
+    const letterhead = getSavedLetterhead()
+    const docV2 = buildStructuredExamDocx(structuredV2, {
+      schoolName: letterhead?.firmName || eduMeta.schoolName || '',
+      teacherName: letterhead?.attorneyName || eduMeta.teacherName || '',
+      year: eduMeta.year,
+    })
+    const blob = await Packer.toBlob(docV2)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = buildSafeDownloadFilename(structuredV2.examen_estudiante.titulo || filename || title, 'docx', 'Evaluacion_CNEB')
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    return
+  }
+
   const editorialKind = detectEditorialDocKind(content, title)
 
   // 0. Motor Editorial Unificado para TODOS los documentos pedagógicos (Examen, Sesión, Ficha, Lista de Cotejo, Lectura, Solucionario)
@@ -6188,6 +6216,28 @@ async function buildPdfDocInstance(
   options?: DocFormatOptions
 ): Promise<{ pdf: jsPDF; downloadFilename: string }> {
   const downloadFilename = buildSafeDownloadFilename(filename || title, 'pdf', 'Documento_Pedagogico')
+
+  // 0A. Capa 2 directa PDF: Examen Estructurado JSON V2 (4 bloques con saltos de página)
+  const structuredV2 = extractStructuredExamV2(content)
+  if (structuredV2) {
+    const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
+    const letterhead = getSavedLetterhead()
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+    buildStructuredExamPdf(pdf, structuredV2, {
+      schoolName: letterhead?.firmName || eduMeta.schoolName || '',
+      teacherName: letterhead?.attorneyName || eduMeta.teacherName || '',
+      year: eduMeta.year,
+    })
+    return {
+      pdf,
+      downloadFilename: buildSafeDownloadFilename(
+        structuredV2.examen_estudiante.titulo || filename || title,
+        'pdf',
+        'Evaluacion_CNEB'
+      ),
+    }
+  }
+
   const editorialKind = detectEditorialDocKind(content, title)
 
   // 0. Motor Editorial Unificado PDF 1:1 para TODOS los documentos pedagógicos
@@ -7231,6 +7281,19 @@ export function extractDocumentFromMessage(rawContent: string): {
     }
     if (inInnerVisual) cleanBlockLines.push('```')
     blockContent = cleanBlockLines.join('\n')
+
+    // Fast-path para Examen Estructurado JSON V2
+    const structuredV2 = extractStructuredExamV2(blockContent)
+    if (structuredV2) {
+      return {
+        conversationalText,
+        document: {
+          title: structuredV2.examen_estudiante.titulo || 'Evaluación Escrita CNEB',
+          type: 'EVALUACIÓN ESCRITA CNEB',
+          content: blockContent,
+        },
+      }
+    }
 
     let title = 'Sesion_Aprendizaje_Oficial_CNEB'
     let docType = 'SESIÓN DE APRENDIZAJE OFICIAL CNEB'

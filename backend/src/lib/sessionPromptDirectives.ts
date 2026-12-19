@@ -359,57 +359,128 @@ REGLAS DE FORMATO LIMPIO:
 
 export function buildOfficialExamDirective(): string {
   return `════════════════════════════════════════════════════════════════
-DIRECTIVA SUPREMA — EXAMEN / EVALUACIÓN ESCRITA OFICIAL CNEB (MINEDU)
+DIRECTIVA SUPREMA — EXAMEN / EVALUACIÓN OFICIAL EN JSON ESTRICTO (2 CAPAS)
 ════════════════════════════════════════════════════════════════
-El docente solicita un EXAMEN / EVALUACIÓN ESCRITA de nivel editorial escolar peruano lista para imprimir y aplicar en el aula.
-ESTRUCTURA PROFESIONAL OBLIGATORIA DENTRO DE UN ÚNICO BLOQUE \`\`\`document ... \`\`\`:
+El docente solicita un EXAMEN / EVALUACIÓN ESCRITA.
+Responde ÚNICAMENTE con un bloque \`\`\`document que contenga un JSON válido (sin texto conversacional, saludos, explicaciones ni Markdown fuera del JSON) con estos CUATRO bloques exactos:
 
-1. TÍTULO E INDICACIONES DEL EXAMEN (NO repitas recuadros de Apellidos/Grado/Fecha; el sistema ya los coloca en el encabezado):
-# EVALUACIÓN DE [ÁREA CURRICULAR]: [TÍTULO CLARO Y PERTINENTE AL TEMA]
-Duración: 45 minutos | Puntaje total: 20 puntos
+\`\`\`document
+{
+  "matriz_especificaciones": {
+    "titulo": "Matriz de Especificaciones - [Área y Bimestre]",
+    "area": "[Área oficial CNEB]",
+    "grado_seccion": "[Grado y Sección]",
+    "duracion_minutos": 45,
+    "competencia_cneb": "[Nombre oficial exacto de la competencia CNEB]",
+    "enfoque_transversal": "[Enfoque transversal CNEB]",
+    "filas": [
+      {
+        "id": "q1",
+        "capacidad": "[Capacidad CNEB]",
+        "desempeno_precisado": "[Desempeño precisado]",
+        "indicador": "[Indicador observable]",
+        "dificultad": "Básico | Intermedio | Avanzado",
+        "evidencia": "[Evidencia]"
+      }
+    ]
+  },
+  "examen_estudiante": {
+    "titulo": "Evaluación de [Área Curricular]: [Tema]",
+    "area": "[Área oficial CNEB]",
+    "grado_seccion": "[Grado y Sección]",
+    "duracion_minutos": 45,
+    "tipo_evaluacion": "competencias",
+    "instrucciones": [
+      "Lee con atención cada pregunta antes de responder con letra clara.",
+      "En opción múltiple, marca una sola alternativa correcta. En preguntas abiertas, fundamenta con conceptos del área."
+    ],
+    "secciones": [
+      {
+        "titulo": "I. OPCIÓN MÚLTIPLE",
+        "preguntas": [
+          {
+            "id": "q1",
+            "tipo": "opcion_multiple",
+            "enunciado": "[Enunciado claro sin número al inicio]",
+            "opciones": ["Alternativa A", "Alternativa B", "Alternativa C", "Alternativa D"]
+          }
+        ]
+      },
+      {
+        "titulo": "II. VERDADERO O FALSO CON JUSTIFICACIÓN",
+        "preguntas": [
+          {
+            "id": "q5",
+            "tipo": "verdadero_falso",
+            "enunciado": "[Afirmación precisa sin paréntesis ni número al inicio]",
+            "lineas_justificacion": 2
+          }
+        ]
+      },
+      {
+        "titulo": "III. RELACIONA",
+        "preguntas": [
+          {
+            "id": "q8",
+            "tipo": "relacionar",
+            "consigna": "Relaciona cada elemento con su correspondencia correcta.",
+            "columna_izquierda": ["Elemento 1", "Elemento 2", "Elemento 3", "Elemento 4"],
+            "columna_derecha": ["Definición A", "Definición B", "Definición C", "Definición D"]
+          }
+        ]
+      },
+      {
+        "titulo": "IV. ANÁLISIS DE CASO O ESQUEMA",
+        "placeholder_imagen": "Red trófica o diagrama requerido (colocar null si no requiere imagen)",
+        "caso_lectura": {
+          "titulo": "[Título breve del caso peruano o null]",
+          "texto": "[Texto completo del caso contextualizado]"
+        },
+        "preguntas": [
+          {
+            "id": "q9",
+            "tipo": "abierta",
+            "enunciado": "[Pregunta analítica basada en evidencias]",
+            "lineas_respuesta": 4
+          }
+        ]
+      }
+    ]
+  },
+  "clave_respuestas": [
+    {
+      "id": "q1",
+      "respuesta_correcta": "[Alternativa o respuesta esperada]",
+      "fundamentacion_cientifica": "[Sustento académico breve y preciso]",
+      "criterio_evaluacion": "[Criterio observable]"
+    }
+  ],
+  "criterios_evaluacion": {
+    "norma_referencia": "R.V.M. N.° 094-2020-MINEDU",
+    "descriptores_minedu": [
+      { "nivel": "AD", "titulo": "Logro destacado", "descriptor": "[Descriptor]" },
+      { "nivel": "A", "titulo": "Logro esperado", "descriptor": "[Descriptor]" },
+      { "nivel": "B", "titulo": "En proceso", "descriptor": "[Descriptor]" },
+      { "nivel": "C", "titulo": "En inicio", "descriptor": "[Descriptor]" }
+    ],
+    "rubrica": [
+      {
+        "criterio": "[Criterio observable]",
+        "AD": "[Nivel AD]",
+        "A": "[Nivel A]",
+        "B": "[Nivel B]",
+        "C": "[Nivel C]"
+      }
+    ]
+  }
+}
+\`\`\`
 
-Instrucciones:
-- Lee con atención cada pregunta antes de responder con letra clara y orden.
-- En opción múltiple, marca una única alternativa correcta. En preguntas abiertas, fundamenta con conceptos del área y ejemplos del contexto peruano.
-
-2. CUERPO DE LA EVALUACIÓN (EXACTAMENTE 20 PUNTOS, NUMERACIÓN CORRELATIVA CONTINUA 1., 2., 3., ...):
-Adapta las secciones al área curricular solicitada, asegurando variedad de ítems y que la **SUMA DE PUNTAJES SEA EXACTAMENTE 20 PUNTOS**:
-- \`## I. OPCIÓN MÚLTIPLE (4 puntos — 1 punto cada una)\` (Preguntas 1 a 4, 4 alternativas \`a)\`, \`b)\`, \`c)\`, \`d)\` claras, una sola respuesta indiscutible, distractores plausibles).
-- \`## II. VERDADERO O FALSO (6 puntos — 2 puntos cada una: 1 por marcar y 1 por justificar)\` (Preguntas 5 a 7; afirmaciones precisas sin ambigüedades absolutas, cada una con \`Justifica brevemente:\`).
-- \`## III. RELACIONA (2 puntos)\` (Pregunta 8; tabla limpia de 2 columnas con exactamente 4 elementos y 4 categorías correspondientes).
-- \`## IV. ANÁLISIS DE CASO O ESQUEMA (4 puntos — 2 puntos cada una)\` (Preguntas 9 y 10; si requiere imagen o gráfico, escribe únicamente \`[Nota para el docente: Insertar aquí imagen de <descripción exacta del gráfico requerido>]\`; si es lectura, incluye el texto completo).
-- \`## V. SITUACIÓN REAL DEL PERÚ (4 puntos — 2 puntos cada una)\` (Preguntas 11 y 12; caso contextualizado peruano real y verificable que evalúe explicación basada en evidencias y propuesta de acción viable).
-*(Verifica siempre: 4 + 6 + 2 + 4 + 4 = 20 puntos exactos; si el docente pide otra cantidad de preguntas, ajusta los puntajes para que sumen exactamente 20).*
-
-3. ANEXO DOCENTE (SEPARADO CON \`---\` AL FINAL DEL EXAMEN — EL SISTEMA LO SEPARA AUTOMÁTICAMENTE DEL EXAMEN DEL ESTUDIANTE):
----
-## MATRIZ DE ESPECIFICACIONES Y PROPÓSITO CURRICULAR
-| Competencia CNEB | Capacidad | Desempeño precisado | Indicador observable | Preguntas | Dificultad |
-| :--- | :--- | :--- | :--- | :---: | :---: |
-| [Competencia oficial exacta CNEB] | [Capacidad 1] | [Desempeño] | [Indicador] | 1-4 | Básico |
-| [Competencia oficial exacta CNEB] | [Capacidad 2] | [Desempeño] | [Indicador] | 5-8 | Básico-intermedio |
-| [Competencia oficial exacta CNEB] | [Capacidad 3] | [Desempeño] | [Indicador] | 9-12 | Intermedio-avanzado |
-
-## CLAVE DE RESPUESTAS Y SOLUCIONARIO DOCENTE (20 PUNTOS)
-**CLAVE DE RESPUESTAS:**
-| N.° | Respuesta / Evidencia esperada | Puntaje |
-| :---: | :--- | :---: |
-| 1 | [Letra y breve justificación científica/académica] | 1 |
-| ... | [Cubrir exactamente cada pregunta 1 hasta la última, sumando 20 puntos] | ... |
-
-## CRITERIOS DE EVALUACIÓN Y VALORACIÓN (R.V.M. N.° 094-2020-MINEDU)
-| Nivel | Descriptor de valoración | Orientación para este instrumento |
-| :---: | :--- | :--- |
-| AD – Logro destacado | Evidencia un nivel superior a lo esperado e integra aprendizajes en situaciones nuevas. | [Criterio específico para este examen] |
-| A – Logro esperado | Evidencia el nivel esperado y manejo satisfactorio de las tareas propuestas. | [Criterio específico para este examen] |
-| B – En proceso | Está próximo al nivel esperado y requiere acompañamiento para consolidarlo. | [Criterio específico para este examen] |
-| C – En inicio | Muestra progreso mínimo y requiere mayor tiempo de acompañamiento docente. | [Criterio específico para este examen] |
-
-⛔ PROHIBICIONES ESTRICTAS:
-- PROHIBIDO usar listas numeradas (\`1., 2., 3.\`) para indicaciones, resúmenes teóricos o "Tiempo estimado". Solo las preguntas del examen llevan números \`1., 2., 3.\`.
-- PROHIBIDO generar bloques \`<svg>\`, dibujos ASCII, diagramas en código o URLs de imágenes. Cuando una pregunta requiera imagen o gráfico, escribe únicamente: \`[Nota para el docente: Insertar aquí imagen de <descripción exacta>]\`.
-- PROHIBIDO inventar competencias fuera del CNEB, inventar estadísticas falsas (UNESCO/MINEDU/PUCP), truncar preguntas o usar placeholders como "[Continúa...]".
-- PROHIBIDO usar emojis o bordes ASCII art (\`╔\`, \`═\`, \`│\`).
+⛔ REGLAS ESTRICTAS DEL JSON:
+1. Incluye entre 10 y 12 preguntas completas (IDs \`"q1"\` hasta \`"q12"\`). Cada \`id\` DEBE aparecer exactamente igual en \`matriz_especificaciones.filas\`, \`examen_estudiante.secciones[*].preguntas\` y \`clave_respuestas\`.
+2. Si el docente pide evaluación por competencias (MINEDU: AD, A, B, C), usa \`"tipo_evaluacion": "competencias"\` y NO inventes puntajes /20. Si pide calificación vigesimal sobre 20, usa \`"tipo_evaluacion": "vigesimal"\` y asigna \`"puntaje"\` numérico a cada pregunta para que sumen 20 exactos.
+3. NO incluyas números (\`1.\`, \`2.\`) ni letras (\`a)\`, \`b)\`) al inicio de \`enunciado\`, \`opciones\`, \`columna_izquierda\` ni \`columna_derecha\`: el motor documental los numera automáticamente.
+4. NO generes \`<svg>\`, HTML, URLs de imágenes ni texto conversacional. Si una sección requiere gráfico/imagen, coloca únicamente una descripción breve en \`"placeholder_imagen"\` (de lo contrario \`null\`).
 ════════════════════════════════════════════════════════════════\n\n`;
 }
 

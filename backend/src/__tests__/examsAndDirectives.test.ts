@@ -11,7 +11,7 @@ import {
 } from '../lib/documentContract';
 import { evaluatePedagogicalResponse } from '../lib/pedagogicalJudge';
 import { verifyResponseGrounding } from '../lib/ragEngine';
-import { validateStructuredExam, renderStructuredExamToMarkdown, StructuredExam } from '../lib/examSchema';
+import { validateAndNormalizeStructuredExamV2, StructuredExamV2 } from '../lib/examSchema';
 
 describe('Professional Document Generation & Exam Architecture', () => {
   describe('detectDocumentRequestFlags', () => {
@@ -55,15 +55,15 @@ describe('Professional Document Generation & Exam Architecture', () => {
   describe('buildOfficialExamDirective & Curricular Directives', () => {
     it('includes all mandatory professional exam elements', () => {
       const directive = buildOfficialExamDirective();
-      expect(directive).toContain('EXACTAMENTE 20 PUNTOS');
-      expect(directive).toContain('OPCIÓN MÚLTIPLE');
-      expect(directive).toContain('VERDADERO O FALSO');
-      expect(directive).toContain('RELACIONA');
-      expect(directive).toContain('SITUACIÓN REAL DEL PERÚ');
-      expect(directive).toContain('MATRIZ DE ESPECIFICACIONES');
-      expect(directive).toContain('CLAVE DE RESPUESTAS');
+      expect(directive).toContain('matriz_especificaciones');
+      expect(directive).toContain('examen_estudiante');
+      expect(directive).toContain('clave_respuestas');
+      expect(directive).toContain('criterios_evaluacion');
+      expect(directive).toContain('placeholder_imagen');
+      expect(directive).toContain('opcion_multiple');
+      expect(directive).toContain('verdadero_falso');
+      expect(directive).toContain('relacionar');
       expect(directive).toContain('R.V.M. N.° 094-2020-MINEDU');
-      expect(directive).toContain('Nota para el docente: Insertar aquí imagen');
       expect(directive).toContain('```document');
     });
 
@@ -183,81 +183,85 @@ SOLUCIONARIO:
       expect(fakeStats.warnings.some((w) => w.includes('estadística no verificada'))).toBe(true);
     });
 
-    it('validates StructuredExam schema (20 pts exact, 1..N, 1:1 key) and renders canonical markdown', () => {
-      const structured: StructuredExam = {
-        titulo: 'Evaluación de Ciencia y Tecnología',
-        area: 'Ciencia y Tecnología',
-        gradoSeccion: '2.° "A" - Secundaria',
-        duracionMinutos: 45,
-        puntajeTotal: 20,
-        instrucciones: ['Lee con atención cada pregunta.'],
-        secciones: [
-          {
-            titulo: 'I. OPCIÓN MÚLTIPLE',
-            puntajeSeccion: 10,
-            preguntas: [
-              {
-                tipo: 'opcion_multiple',
-                numero: 1,
-                enunciado: '¿Cuál es un factor abiótico?',
-                opciones: ['Zorro', 'Agua', 'Ichu', 'Cóndor'],
-                puntaje: 5,
-              },
-              {
-                tipo: 'opcion_multiple',
-                numero: 2,
-                enunciado: '¿Qué organismo realiza fotosíntesis?',
-                opciones: ['Productor', 'Herbívoro', 'Carnívoro', 'Carroñero'],
-                puntaje: 5,
-              },
-            ],
-          },
-          {
-            titulo: 'II. ANÁLISIS',
-            puntajeSeccion: 10,
-            notaImagenDocente: 'red trófica marina peruana',
-            preguntas: [
-              {
-                tipo: 'verdadero_falso',
-                numero: 3,
-                afirmacion: 'Los descomponedores reciclan nutrientes.',
-                requiereJustificacion: true,
-                puntaje: 5,
-              },
-              {
-                tipo: 'abierta',
-                numero: 4,
-                enunciado: 'Explica dos consecuencias de la sobrepesca de anchoveta.',
-                puntaje: 5,
-              },
-            ],
-          },
+    it('validates 4-block StructuredExamV2 schema (programmatic numbering, ID integrity, competency mode)', () => {
+      const structured: StructuredExamV2 = {
+        matriz_especificaciones: {
+          titulo: 'Matriz de Especificaciones - Ciencia y Tecnología',
+          area: 'Ciencia y Tecnología',
+          grado_seccion: '2.° "A" - Secundaria',
+          duracion_minutos: 45,
+          competencia_cneb: 'Explica el mundo físico',
+          filas: [
+            { id: 'q1', capacidad: 'Comprende', desempeno_precisado: 'D1', indicador: 'I1', dificultad: 'Básico', evidencia: 'Marca' },
+            { id: 'q2', capacidad: 'Evalúa', desempeno_precisado: 'D2', indicador: 'I2', dificultad: 'Intermedio', evidencia: 'Justifica' },
+            { id: 'q3', capacidad: 'Comprende', desempeno_precisado: 'D3', indicador: 'I3', dificultad: 'Básico', evidencia: 'Relaciona' },
+            { id: 'q4', capacidad: 'Evalúa', desempeno_precisado: 'D4', indicador: 'I4', dificultad: 'Avanzado', evidencia: 'Explica' },
+          ],
+        },
+        examen_estudiante: {
+          titulo: 'Evaluación de Ciencia y Tecnología',
+          area: 'Ciencia y Tecnología',
+          grado_seccion: '2.° "A" - Secundaria',
+          duracion_minutos: 45,
+          tipo_evaluacion: 'competencias',
+          instrucciones: ['Lee con atención cada pregunta.'],
+          secciones: [
+            {
+              titulo: 'I. OPCIÓN MÚLTIPLE',
+              preguntas: [
+                { id: 'q1', tipo: 'opcion_multiple', enunciado: '¿Cuál es un factor abiótico?', opciones: ['a) Zorro', 'b) Agua', 'c) Ichu', 'd) Cóndor'] },
+              ],
+            },
+            {
+              titulo: 'II. VERDADERO O FALSO',
+              preguntas: [
+                { id: 'q2', tipo: 'verdadero_falso', enunciado: 'Los descomponedores reciclan nutrientes.', lineas_justificacion: 2 },
+              ],
+            },
+            {
+              titulo: 'III. RELACIONA',
+              preguntas: [
+                { id: 'q3', tipo: 'relacionar', consigna: 'Relaciona:', columna_izquierda: ['1. Ichu', '2. Vicuña'], columna_derecha: ['A. Productor', 'B. Consumidor primario'] },
+              ],
+            },
+            {
+              titulo: 'IV. ANÁLISIS',
+              placeholder_imagen: 'Red trófica amazónica',
+              preguntas: [
+                { id: 'q4', tipo: 'abierta', enunciado: 'Explica dos consecuencias.', lineas_respuesta: 4 },
+              ],
+            },
+          ],
+        },
+        clave_respuestas: [
+          { id: 'q1', respuesta_correcta: 'b) Agua', fundamentacion_cientifica: 'Abiótico.', criterio_evaluacion: 'Distingue.' },
+          { id: 'q2', respuesta_correcta: 'Verdadero', fundamentacion_cientifica: 'Ciclo.', criterio_evaluacion: 'Sustenta.' },
+          { id: 'q3', respuesta_correcta: '1-A, 2-B', fundamentacion_cientifica: 'Niveles.', criterio_evaluacion: 'Asocia.' },
+          { id: 'q4', respuesta_correcta: 'Impacto trófico.', fundamentacion_cientifica: 'Cadena.', criterio_evaluacion: 'Explica.' },
         ],
-        matrizEspecificaciones: [
-          {
-            competencia: 'Explica el mundo físico',
-            capacidad: 'Comprende y usa conocimientos',
-            desempeno: 'Explica redes tróficas',
-            indicador: 'Clasifica organismos',
-            preguntas: '1-4',
-            dificultad: 'Intermedio',
-          },
-        ],
-        solucionario: [
-          { numero: 1, respuesta: 'b) Agua', puntaje: 5 },
-          { numero: 2, respuesta: 'a) Productor', puntaje: 5 },
-          { numero: 3, respuesta: 'Verdadero', puntaje: 5 },
-          { numero: 4, respuesta: 'Disminución de depredadores tope.', puntaje: 5 },
-        ],
+        criterios_evaluacion: {
+          norma_referencia: 'R.V.M. N.° 094-2020-MINEDU',
+          descriptores_minedu: [
+            { nivel: 'AD', descriptor: 'Destacado' },
+            { nivel: 'A', descriptor: 'Esperado' },
+            { nivel: 'B', descriptor: 'Proceso' },
+            { nivel: 'C', descriptor: 'Inicio' },
+          ],
+          rubrica: [{ criterio: 'Criterio 1', AD: 'AD', A: 'A', B: 'B', C: 'C' }],
+        },
       };
 
-      const check = validateStructuredExam(structured);
+      const check = validateAndNormalizeStructuredExamV2(structured);
       expect(check.valid).toBe(true);
       expect(check.questionCount).toBe(4);
-      const md = renderStructuredExamToMarkdown(structured);
-      expect(md).toContain('# EVALUACIÓN DE CIENCIA Y TECNOLOGÍA');
-      expect(md).toContain('[Nota para el docente: Insertar aquí imagen de red trófica marina peruana]');
-      expect(md).toContain('## MATRIZ DE ESPECIFICACIONES');
+      expect(check.normalized?.examen_estudiante.puntaje_total).toBeNull();
+      expect(check.normalized?.clave_respuestas[3].numero).toBe(4);
+      expect((check.normalized?.examen_estudiante.secciones[0].preguntas[0] as any).opciones[0]).toBe('Zorro');
+
+      const contract = validateAndNormalizeDocumentOutput(`Aquí tienes:\n\`\`\`document\n${JSON.stringify(structured)}\n\`\`\``);
+      expect(contract.isValid).toBe(true);
+      expect(contract.cleanOutput.startsWith('```document')).toBe(true);
+      expect(contract.cleanOutput).not.toContain('Aquí tienes');
     });
   });
 });

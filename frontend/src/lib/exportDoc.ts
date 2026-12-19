@@ -7416,5 +7416,39 @@ export function extractDocumentFromMessage(rawContent: string): {
     }
   }
 
+  // 4. Detección de respaldo para Exámenes (JSON V2 o Markdown con secciones I./II. sin etiqueta ```document)
+  const rawStructuredExam = extractStructuredExamV2(rawContent)
+  if (rawStructuredExam) {
+    return {
+      conversationalText: '',
+      document: {
+        title: rawStructuredExam.examen_estudiante.titulo || 'Evaluación Escrita CNEB',
+        type: 'EVALUACIÓN ESCRITA CNEB',
+        content: rawContent.trim(),
+      },
+    }
+  }
+
+  if (
+    rawContent.length > 500 &&
+    /(?:^|\n)(?:#{1,3}\s*)?I\.\s*OPCI[OÓ]N\s+M[ÚU]LTIPLE/i.test(rawContent) &&
+    /(?:^|\n)(?:#{1,3}\s*)?(?:II\.\s*VERDADERO|CLAVE\s+DE\s+RESPUESTAS)/i.test(rawContent)
+  ) {
+    const startMatch = rawContent.match(/(?:^|\n)(?:I\.E\.|#{1,3}\s*(?:MATRIZ|EXAMEN|EVALUACI[OÓ]N)|I\.\s*OPCI[OÓ]N\s+M[ÚU]LTIPLE)/i)
+    const startIdx = startMatch?.index ?? 0
+    const docSlice = rawContent
+      .slice(startIdx)
+      .replace(/\n+(?:Para convertir este contenido en DOCX\/PDF:|Qué puedes hacer para obtener los archivos:)[\s\S]*$/i, '')
+      .trim()
+    return {
+      conversationalText: rawContent.slice(0, startIdx).trim(),
+      document: {
+        title: 'Evaluación Escrita CNEB',
+        type: 'EVALUACIÓN ESCRITA CNEB',
+        content: replaceLetterheadPlaceholders(docSlice),
+      },
+    }
+  }
+
   return { conversationalText: rawContent, document: null }
 }

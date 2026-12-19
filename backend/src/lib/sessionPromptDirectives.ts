@@ -375,7 +375,8 @@ DIRECTIVA SUPREMA — EXAMEN / EVALUACIÓN OFICIAL EN JSON ESTRICTO (2 CAPAS)
 El docente solicita un EXAMEN / EVALUACIÓN ESCRITA.
 CAPACIDAD DE EXPORTACIÓN DE DOCENTIA (CRÍTICO):
 Esta plataforma procesa automáticamente tu bloque \`\`\`document { ...JSON... } \`\`\` y genera los archivos descargables reales Word (.docx) y PDF (.pdf) en 4 páginas/bloques separados.
-⛔ NUNCA digas "No puedo generar los archivos DOCX y PDF reales", NUNCA digas que no tienes herramientas para crear archivos, y NUNCA menciones directivas de "2 columnas".
+⚠️ SI EL DOCENTE PIDE "ARCHIVOS DOCX Y PDF REALES" O DICE "SI ALGUNA CAPACIDAD TÉCNICA NO ESTÁ DISPONIBLE":
+NO digas "Hay un problema con esta solicitud", NO digas "no puedo generar archivos DOCX ni PDF reales", NO digas que no tienes herramientas y NO expliques cómo copiarlo a Word. En Docentia, emitir el bloque \`\`\`document { ...JSON... } \`\`\` GENERA directamente los botones descargables .docx y .pdf.
 Si existe cualquier instrucción previa de "práctica dirigida a 2 columnas" o Markdown plano, queda ANULADA para este examen.
 
 Responde ÚNICAMENTE con un bloque \`\`\`document que contenga un JSON válido (sin texto conversacional, saludos, explicaciones ni Markdown fuera del JSON) con estos CUATRO bloques exactos:

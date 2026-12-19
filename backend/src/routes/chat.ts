@@ -1642,7 +1642,9 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
     const { slice: taxonomySlice } = getTaxonomySlice(agentId, latestUserMessage, classroom?.grade || effectiveGrade);
     const TAXONOMY_DIRECTIVE = taxonomySlice ? `${taxonomySlice}\n\n` : '';
 
-    effectiveSystemPrompt = TAXONOMY_DIRECTIVE + TEMPLATE_DIRECTIVE + VISUAL_DIRECTIVE + PRACTICE_DIRECTIVE + CONTEXT_DIRECTIVE + effectiveSystemPrompt;
+    effectiveSystemPrompt = isExamQuery
+      ? TAXONOMY_DIRECTIVE + TEMPLATE_DIRECTIVE + VISUAL_DIRECTIVE + CONTEXT_DIRECTIVE + effectiveSystemPrompt + '\n\n' + PRACTICE_DIRECTIVE
+      : TAXONOMY_DIRECTIVE + TEMPLATE_DIRECTIVE + VISUAL_DIRECTIVE + PRACTICE_DIRECTIVE + CONTEXT_DIRECTIVE + effectiveSystemPrompt;
 
     // Para consultas conversacionales rápidas (sin redacción formal ni documentos extensos), compactar el prompt
     if (!requiresHighCapacity && !isExamQuery) {
@@ -1658,6 +1660,7 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
           m.content.includes('Mi labor en la plataforma SKULL') ||
           m.content.includes('Mi labor en la plataforma Docentia') ||
           /no\s+puedo\s+(?:generar|entregarte)\s+(?:los\s+)?archivos\s+(?:docx|word|pdf)/i.test(m.content) ||
+          /hay\s+un\s+problema\s+con\s+esta\s+solicitud/i.test(m.content) ||
           /solo\s+puedo\s+responder\s+con\s+texto/i.test(m.content) ||
           /no\s+tengo\s+acceso\s+a\s+herramientas/i.test(m.content)
         ) &&

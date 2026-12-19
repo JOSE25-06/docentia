@@ -1,0 +1,355 @@
+{
+ "matriz_especificaciones": {
+  "titulo": "Matriz de Especificaciones - Matemática, II Bimestre",
+  "area": "Matemática",
+  "grado_seccion": "2.° de Secundaria",
+  "duracion_minutos": 45,
+  "competencia_cneb": "Resuelve problemas de cantidad",
+  "enfoque_transversal": "Enfoque de orientación al bien común",
+  "filas": [
+   {
+    "id": "q1",
+    "capacidad": "Usa estrategias y procedimientos de estimación y cálculo",
+    "desempeno_precisado": "Calcula razones unitarias y resuelve problemas de proporcionalidad directa.",
+    "indicador": "El estudiante calcula e interpreta razones unitarias en contextos de compra.",
+    "dificultad": "Básico",
+    "nivel_cognitivo": "Aplicar",
+    "evidencia": "Respuesta marcada y procedimiento"
+   },
+   {
+    "id": "q2",
+    "capacidad": "Usa estrategias y procedimientos de estimación y cálculo",
+    "desempeno_precisado": "Calcula razones unitarias y resuelve problemas de proporcionalidad directa.",
+    "indicador": "El estudiante calcula e interpreta razones unitarias en contextos de compra.",
+    "dificultad": "Intermedio",
+    "nivel_cognitivo": "Aplicar",
+    "evidencia": "Respuesta marcada y procedimiento"
+   },
+   {
+    "id": "q3",
+    "capacidad": "Usa estrategias y procedimientos de estimación y cálculo",
+    "desempeno_precisado": "Calcula razones unitarias y resuelve problemas de proporcionalidad directa.",
+    "indicador": "El estudiante calcula e interpreta razones unitarias en contextos de compra.",
+    "dificultad": "Intermedio",
+    "nivel_cognitivo": "Aplicar",
+    "evidencia": "Respuesta marcada y procedimiento"
+   },
+   {
+    "id": "q4",
+    "capacidad": "Usa estrategias y procedimientos de estimación y cálculo",
+    "desempeno_precisado": "Calcula razones unitarias y resuelve problemas de proporcionalidad directa.",
+    "indicador": "El estudiante calcula e interpreta razones unitarias en contextos de compra.",
+    "dificultad": "Avanzado",
+    "nivel_cognitivo": "Evaluar",
+    "evidencia": "Respuesta marcada y procedimiento"
+   },
+   {
+    "id": "q5",
+    "capacidad": "Usa estrategias y procedimientos de estimación y cálculo",
+    "desempeno_precisado": "Calcula razones unitarias y resuelve problemas de proporcionalidad directa.",
+    "indicador": "El estudiante calcula e interpreta razones unitarias en contextos de compra.",
+    "dificultad": "Intermedio",
+    "nivel_cognitivo": "Analizar",
+    "evidencia": "Respuesta marcada y procedimiento"
+   },
+   {
+    "id": "q6",
+    "capacidad": "Usa estrategias y procedimientos de estimación y cálculo",
+    "desempeno_precisado": "Calcula razones unitarias y resuelve problemas de proporcionalidad directa.",
+    "indicador": "El estudiante calcula e interpreta razones unitarias en contextos de compra.",
+    "dificultad": "Avanzado",
+    "nivel_cognitivo": "Analizar",
+    "evidencia": "Respuesta marcada y procedimiento"
+   },
+   {
+    "id": "q7",
+    "capacidad": "Argumenta afirmaciones sobre las relaciones numéricas",
+    "desempeno_precisado": "Justifica propiedades de la proporcionalidad directa.",
+    "indicador": "Valida o refuta afirmaciones con ejemplos numéricos.",
+    "dificultad": "Básico",
+    "nivel_cognitivo": "Aplicar",
+    "evidencia": "Justificación escrita"
+   },
+   {
+    "id": "q8",
+    "capacidad": "Argumenta afirmaciones sobre las relaciones numéricas",
+    "desempeno_precisado": "Justifica propiedades de la proporcionalidad directa.",
+    "indicador": "Valida o refuta afirmaciones con ejemplos numéricos.",
+    "dificultad": "Intermedio",
+    "nivel_cognitivo": "Comprender",
+    "evidencia": "Justificación escrita"
+   },
+   {
+    "id": "q9",
+    "capacidad": "Comunica su comprensión sobre los números y las operaciones",
+    "desempeno_precisado": "Relaciona situaciones con procedimientos.",
+    "indicador": "Asocia cada situación con su operación.",
+    "dificultad": "Básico",
+    "nivel_cognitivo": "Comprender",
+    "evidencia": "Relación correcta"
+   },
+   {
+    "id": "q10",
+    "capacidad": "Argumenta afirmaciones sobre las relaciones numéricas",
+    "desempeno_precisado": "Compara ofertas y justifica con operaciones.",
+    "indicador": "Determina la oferta más conveniente y calcula el ahorro.",
+    "dificultad": "Avanzado",
+    "nivel_cognitivo": "Evaluar",
+    "evidencia": "Resolución con conclusión"
+   }
+  ]
+ },
+ "examen_estudiante": {
+  "titulo": "Evaluación de Matemática: Razones y proporcionalidad directa",
+  "area": "Matemática",
+  "grado_seccion": "2.° de Secundaria",
+  "duracion_minutos": 45,
+  "tipo_evaluacion": "vigesimal",
+  "instrucciones": [
+   "Lee con atención cada pregunta antes de responder con letra clara.",
+   "En opción múltiple marca una sola alternativa. En problemas muestra tu procedimiento."
+  ],
+  "secciones": [
+   {
+    "titulo": "I. OPCIÓN MÚLTIPLE",
+    "preguntas": [
+     {
+      "id": "q1",
+      "tipo": "opcion_multiple",
+      "enunciado": "En el puesto A de un mercado, 3 kg de arroz cuestan S/ 12,60. ¿Cuánto cuesta 1 kg de arroz en ese puesto?",
+      "opciones": [
+       "S/ 3,60",
+       "S/ 4,20",
+       "S/ 9,60",
+       "S/ 15,60"
+      ]
+     },
+     {
+      "id": "q2",
+      "tipo": "opcion_multiple",
+      "enunciado": "Una familia compra 15 kg de arroz a S/ 4,00 el kilo en lugar de S/ 4,20 el kilo. ¿Cuánto dinero ahorra?",
+      "opciones": [
+       "S/ 0,20",
+       "S/ 3,00",
+       "S/ 6,00",
+       "S/ 63,00"
+      ]
+     },
+     {
+      "id": "q3",
+      "tipo": "opcion_multiple",
+      "enunciado": "Un bus recorre 180 km en 3 horas a velocidad constante. ¿Cuántos kilómetros recorrerá en 5 horas?",
+      "opciones": [
+       "240 km",
+       "270 km",
+       "300 km",
+       "360 km"
+      ]
+     },
+     {
+      "id": "q4",
+      "tipo": "opcion_multiple",
+      "enunciado": "Marta afirma: «Como la bolsa de 8 kg es más grande, siempre es la oferta más barata». ¿Qué debe hacer para comprobar su afirmación?",
+      "opciones": [
+       "Comparar solo los precios totales",
+       "Calcular el precio de 1 kg en cada oferta",
+       "Elegir la bolsa más pesada",
+       "Preguntar al vendedor cuál prefiere"
+      ]
+     },
+     {
+      "id": "q5",
+      "tipo": "opcion_multiple",
+      "enunciado": "Si 4 cuadernos cuestan S/ 18, ¿cuál de las siguientes expresiones permite hallar el costo de 10 cuadernos?",
+      "opciones": [
+       "18 × 10 ÷ 4",
+       "18 ÷ 10 × 4",
+       "18 + 10 − 4",
+       "18 × 4 ÷ 10"
+      ]
+     },
+     {
+      "id": "q6",
+      "tipo": "opcion_multiple",
+      "enunciado": "El puesto B vende 5 kg por S/ 20,00 y el puesto C vende 8 kg por S/ 33,60. ¿Cuál afirmación es correcta?",
+      "opciones": [
+       "B es más barato porque cuesta menos en total",
+       "C es más barato porque tiene más kilos",
+       "B es más barato porque S/ 4,00 < S/ 4,20 por kilo",
+       "Ambos cuestan lo mismo por kilo"
+      ]
+     }
+    ]
+   },
+   {
+    "titulo": "II. VERDADERO O FALSO CON JUSTIFICACIÓN",
+    "preguntas": [
+     {
+      "id": "q7",
+      "tipo": "verdadero_falso",
+      "enunciado": "La razón unitaria de 6 cuadernos que cuestan S/ 21 es S/ 3,50.",
+      "lineas_justificacion": 2
+     },
+     {
+      "id": "q8",
+      "tipo": "verdadero_falso",
+      "enunciado": "Si dos magnitudes son directamente proporcionales, al duplicar una de ellas la otra se reduce a la mitad.",
+      "lineas_justificacion": 2
+     }
+    ]
+   },
+   {
+    "titulo": "III. RELACIONA",
+    "preguntas": [
+     {
+      "id": "q9",
+      "tipo": "relacionar",
+      "consigna": "Relaciona cada situación con la operación que permite resolverla.",
+      "columna_izquierda": [
+       "Hallar el precio de 1 unidad",
+       "Hallar el costo de 10 unidades conociendo el de 4",
+       "Comparar dos ofertas",
+       "Calcular el ahorro total"
+      ],
+      "columna_derecha": [
+       "Resta de los totales de cada oferta",
+       "Regla de tres simple directa",
+       "División del precio entre la cantidad",
+       "Comparación de razones unitarias"
+      ]
+     }
+    ]
+   },
+   {
+    "titulo": "IV. RESOLUCIÓN DE PROBLEMAS",
+    "caso_lectura": {
+     "titulo": "El mercado de Santa Anita",
+     "texto": "En el mercado de Santa Anita, la señora Rosa ofrece azúcar en bolsas de distintos tamaños. La familia Quispe consume 20 kg de azúcar al mes y quiere ahorrar."
+    },
+    "placeholder_imagen": null,
+    "preguntas": [
+     {
+      "id": "q10",
+      "tipo": "abierta",
+      "enunciado": "Una bolsa de 2 kg de azúcar cuesta S/ 9,80 y otra de 5 kg cuesta S/ 23,50. Determina cuál oferta conviene más y cuánto ahorraría una familia que compra 20 kg al mes. Muestra todo tu procedimiento y escribe una conclusión.",
+      "lineas_respuesta": 8
+     }
+    ]
+   }
+  ]
+ },
+ "clave_respuestas": [
+  {
+   "id": "q1",
+   "respuesta_correcta": "B) S/ 4,20",
+   "fundamentacion_cientifica": "La razón unitaria se obtiene dividiendo el precio total entre la cantidad.",
+   "procedimiento": "12,60 ÷ 3 = 4,20",
+   "errores_frecuentes": "S/ 3,60 resulta de restar 12,60 − 9; S/ 9,60 de restar 3; S/ 15,60 de sumar 3.",
+   "criterio_evaluacion": "Resuelve con procedimientos de razón unitaria y proporcionalidad directa."
+  },
+  {
+   "id": "q2",
+   "respuesta_correcta": "B) S/ 3,00",
+   "fundamentacion_cientifica": "El ahorro es la diferencia entre ambos totales: 15 × 4,20 − 15 × 4,00.",
+   "procedimiento": "15 × 4,20 = 63; 15 × 4,00 = 60; 63 − 60 = 3",
+   "errores_frecuentes": "S/ 0,20 es solo el ahorro por kilo; S/ 63 es el costo de la oferta más cara.",
+   "criterio_evaluacion": "Resuelve con procedimientos de razón unitaria y proporcionalidad directa."
+  },
+  {
+   "id": "q3",
+   "respuesta_correcta": "C) 300 km",
+   "fundamentacion_cientifica": "Magnitudes directamente proporcionales: el cociente distancia/tiempo es constante.",
+   "procedimiento": "180 ÷ 3 = 60 km/h; 60 × 5 = 300 km",
+   "errores_frecuentes": "240 km suma 60 por hora en 4 h; 270 km usa 5 × 54.",
+   "criterio_evaluacion": "Resuelve con procedimientos de razón unitaria y proporcionalidad directa."
+  },
+  {
+   "id": "q4",
+   "respuesta_correcta": "B) Calcular el precio de 1 kg en cada oferta",
+   "fundamentacion_cientifica": "Para comparar cantidades distintas se necesita una medida común: la razón unitaria.",
+   "procedimiento": "Dividir precio ÷ cantidad en cada oferta y comparar los resultados.",
+   "errores_frecuentes": "Comparar precios totales ignora las cantidades distintas.",
+   "criterio_evaluacion": "Resuelve con procedimientos de razón unitaria y proporcionalidad directa."
+  },
+  {
+   "id": "q5",
+   "respuesta_correcta": "A) 18 × 10 ÷ 4",
+   "fundamentacion_cientifica": "En una proporción directa: 4/18 = 10/x, entonces x = 18 × 10 ÷ 4.",
+   "procedimiento": "x = (18 × 10) ÷ 4 = 45",
+   "errores_frecuentes": "Invertir la proporción (b) o sumar/restar cantidades (c) confunde proporcionalidad con aditividad.",
+   "criterio_evaluacion": "Resuelve con procedimientos de razón unitaria y proporcionalidad directa."
+  },
+  {
+   "id": "q6",
+   "respuesta_correcta": "C) B es más barato porque S/ 4,00 < S/ 4,20 por kilo",
+   "fundamentacion_cientifica": "Se comparan las razones unitarias: 20 ÷ 5 = 4,00 y 33,60 ÷ 8 = 4,20.",
+   "procedimiento": "20 ÷ 5 = 4,00; 33,60 ÷ 8 = 4,20; 4,00 < 4,20",
+   "errores_frecuentes": "Las opciones a y b usan un criterio no proporcional.",
+   "criterio_evaluacion": "Resuelve con procedimientos de razón unitaria y proporcionalidad directa."
+  },
+  {
+   "id": "q7",
+   "respuesta_correcta": "V",
+   "fundamentacion_cientifica": "21 ÷ 6 = 3,5",
+   "errores_frecuentes": "Confundir proporcionalidad directa con inversa.",
+   "criterio_evaluacion": "Explica propiedades de la proporcionalidad."
+  },
+  {
+   "id": "q8",
+   "respuesta_correcta": "F",
+   "fundamentacion_cientifica": "En la proporcionalidad directa, al duplicar una magnitud la otra también se duplica.",
+   "errores_frecuentes": "Confundir proporcionalidad directa con inversa.",
+   "criterio_evaluacion": "Explica propiedades de la proporcionalidad."
+  },
+  {
+   "id": "q9",
+   "respuesta_correcta": "1-C, 2-B, 3-D, 4-A",
+   "fundamentacion_cientifica": "Cada situación se asocia a una operación o procedimiento de la unidad.",
+   "errores_frecuentes": "Confundir comparar ofertas con comparar precios totales.",
+   "criterio_evaluacion": "Relaciona situaciones con procedimientos."
+  },
+  {
+   "id": "q10",
+   "respuesta_correcta": "Conviene la bolsa de 5 kg; ahorro mensual: S/ 4,00.",
+   "fundamentacion_cientifica": "Se comparan razones unitarias para decidir.",
+   "procedimiento": "1) 2 kg: 9,80 ÷ 2 = 4,90 por kg. 2) 5 kg: 23,50 ÷ 5 = 4,70 por kg. 3) 4,70 < 4,90 → conviene 5 kg. 4) Ahorro en 20 kg: 20 × (4,90 − 4,70) = 20 × 0,20 = S/ 4,00.",
+   "criterios_puntaje": "1 pt: calcula ambas razones unitarias; 1 pt: compara y decide; 1 pt: calcula el ahorro; 1 pt: concluye con unidades.",
+   "errores_frecuentes": "Comparar 9,80 con 23,50 sin dividir por la cantidad.",
+   "criterio_evaluacion": "Resuelve y argumenta con evidencia numérica."
+  }
+ ],
+ "criterios_evaluacion": {
+  "norma_referencia": "R.V.M. N.° 094-2020-MINEDU",
+  "descriptores_minedu": [
+   {
+    "nivel": "AD",
+    "titulo": "Logro destacado",
+    "descriptor": "Resuelve y argumenta con procedimientos propios, verificando resultados."
+   },
+   {
+    "nivel": "A",
+    "titulo": "Logro esperado",
+    "descriptor": "Calcula razones unitarias y resuelve problemas de proporcionalidad."
+   },
+   {
+    "nivel": "B",
+    "titulo": "En proceso",
+    "descriptor": "Resuelve problemas simples con ayuda o errores de cálculo."
+   },
+   {
+    "nivel": "C",
+    "titulo": "En inicio",
+    "descriptor": "Muestra dificultades para identificar la operación."
+   }
+  ],
+  "rubrica": [
+   {
+    "criterio": "Razón unitaria",
+    "AD": "Calcula sin errores y verifica por otra vía.",
+    "A": "Calcula correctamente.",
+    "B": "Calcula con errores ocasionales.",
+    "C": "No identifica la operación."
+   }
+  ]
+ }
+}

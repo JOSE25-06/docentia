@@ -19,6 +19,8 @@ import { openRouter, OpenRouterError } from '../lib/openrouter';
 import { generatePedagogicalFallbackResponse, stripInternalDirectives } from '../lib/pedagogicalFallback';
 import { getTaxonomySlice } from '../knowledge/taxonomy';
 import { validateAndNormalizeDocumentOutput } from '../lib/documentContract';
+import { buildStructuredSessionJsonDirective, detectRequestedDuration } from '../lib/sessionJsonDirective';
+import { improveStructuredDocument } from '../lib/documentRepair';
 import {
   ClassroomTemplatePayload,
   detectDocumentRequestFlags,
@@ -27,6 +29,8 @@ import {
   buildCompleteSessionPackDirective,
   buildStandardSessionDirective,
   buildOfficialExamDirective,
+  detectRequestedQuestionCount,
+  detectVigesimalRequest,
 } from '../lib/sessionPromptDirectives';
 
 import { chatRateLimiter, audioRateLimiter } from '../middleware/rateLimit';
@@ -1403,6 +1407,8 @@ ${
       : '';
 
     let PRACTICE_DIRECTIVE = '';
+    let usingStructuredSession = false;
+    const structuredSessionMinutes = detectRequestedDuration(latestUserMessage);
     if (isPupiletrasQuery) {
       PRACTICE_DIRECTIVE = `════════════════════════════════════════════════════════════════
 DIRECTIVA SUPREMA — ACTIVIDAD LÚDICA (PUPILETRAS / CRUCIGRAMA VECTORIAL CNEB)
@@ -1428,10 +1434,28 @@ El docente solicita un SIMULACRO TIPO EXAMEN MINEDU con casuísticas pedagógica
 ════════════════════════════════════════════════════════════════\n\n`;
     } else if (isUnitQuery) {
       PRACTICE_DIRECTIVE = buildDidacticUnitDirective();
-    } else if (isCompletePackQuery) {
-      PRACTICE_DIRECTIVE = buildCompleteSessionPackDirective(shouldApplyTeacherTemplate);
-    } else if (isSessionQuery) {
-      PRACTICE_DIRECTIVE = buildStandardSessionDirective(shouldApplyTeacherTemplate);
+    } else if (isCompletePackQuery || isSessionQuery) {
+      // Sin plantilla propia del docente → motor JSON V3 (contenido concreto + Word/PDF deterministas).
+      // Con plantilla del docente → se conserva el modo "rellenado" Markdown para replicar su formato.
+      if (shouldApplyTeacherTemplate) {
+        PRACTICE_DIRECTIVE = isCompletePackQuery
+          ? buildCompleteSessionPackDirective(true)
+          : buildStandardSessionDirective(true);
+      } else {
+        PRACTICE_DIRECTIVE = buildStructuredSessionJsonDirective({
+          durationMin: structuredSessionMinutes ?? 90,
+          areaHint: `${agentId} ${latestUserMessage}`,
+          levelHint: /\binicial\b/i.test(latestUserMessage)
+            ? 'Inicial'
+            : /\bprimaria\b|\b[1-6]\s*[°º.o]?\s*(?:de\s+)?primaria\b/i.test(latestUserMessage)
+              ? 'Primaria'
+              : /\bsecundaria\b/i.test(latestUserMessage)
+                ? 'Secundaria'
+                : undefined,
+          isPack: isCompletePackQuery,
+        });
+        usingStructuredSession = true;
+      }
     } else if (isFichaInformativaQuery) {
       PRACTICE_DIRECTIVE = `════════════════════════════════════════════════════════════════
 DIRECTIVA SUPREMA — FICHA INFORMATIVA CONCEPTUAL PARA EL ESTUDIANTE (CNEB)
@@ -1494,7 +1518,12 @@ DEBES redactar el documento íntegramente estructurado con TABLAS MARKDOWN FORMA
 REGLA DE BLOQUE: Envuelve TODO el instrumento de principio a fin dentro de un único bloque \`\`\`document ... \`\`\` para exportación directa a Word y PDF con diseño de tablas oficiales.
 ════════════════════════════════════════════════════════════════\n\n`;
     } else if (isExamQuery) {
-      PRACTICE_DIRECTIVE = buildOfficialExamDirective();
+      PRACTICE_DIRECTIVE = buildOfficialExamDirective({
+        numQuestions: detectRequestedQuestionCount(latestUserMessage),
+        durationMin: structuredSessionMinutes,
+        vigesimal: detectVigesimalRequest(latestUserMessage),
+        areaHint: `${agentId} ${latestUserMessage}`,
+      });
     } else if (isActivityWorksheetQuery) {
       PRACTICE_DIRECTIVE = `════════════════════════════════════════════════════════════════
 DIRECTIVA SUPREMA — FICHA DE ACTIVIDAD DEL ESTUDIANTE (MATERIAL IMPRIMIBLE CNEB)
@@ -2400,9 +2429,50 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
       }
     }
 
+    // 🔁 Autocorrección de calidad (1 reintento no-streaming con feedback exacto) para Sesión V3 / Examen V2.
+    if (assistantMessage && openrouterKey && !transferTo && (usingStructuredSession || isExamQuery) && !clientAbortController.signal.aborted) {
+      try {
+        const repairModel = process.env.OPENROUTER_MODEL?.trim() || 'anthropic/claude-haiku-5.5';
+        const improved = await improveStructuredDocument(
+          assistantMessage,
+          formattedMessages.map((m: any) => ({ role: m.role, content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content) })),
+          {
+            kind: usingStructuredSession ? 'session' : 'exam',
+            expectedMinutes: usingStructuredSession ? structuredSessionMinutes : undefined,
+            expectedQuestions: isExamQuery ? detectRequestedQuestionCount(latestUserMessage) : undefined,
+          },
+          {
+            complete: async (msgs) => {
+              const r = await openRouter.chatCompletion(msgs as any, {
+                model: repairModel,
+                temperature: 0.3,
+                maxTokens,
+                stream: false,
+                timeoutMs: 120000,
+                maxRetries: 0,
+                includeReasoning: false,
+                signal: clientAbortController.signal,
+              });
+              return r.content || null;
+            },
+          }
+        );
+        if (improved.before.length > 0) {
+          console.log(`[QualityGate] ${usingStructuredSession ? 'sesión' : 'examen'}: ${improved.before.length} observaciones → ${improved.repaired ? `reparado (${improved.after.length} restantes)` : 'se conserva la versión original'}`);
+        }
+        if (improved.repaired) assistantMessage = improved.text;
+      } catch (repairErr: any) {
+        console.warn('[QualityGate] No se pudo autocorregir:', repairErr?.message || repairErr);
+      }
+    }
+
     // 🛡️ Contrato de Salida Estricto (BAML / Zod Style): Validar y normalizar formato Word/PDF
     if (assistantMessage && (assistantMessage.includes('```') || isExamQuery || assistantMessage.includes('matriz_especificaciones'))) {
-      const contractReport = validateAndNormalizeDocumentOutput(assistantMessage);
+      const contractReport = validateAndNormalizeDocumentOutput(assistantMessage, {
+        expectedMinutes: usingStructuredSession ? structuredSessionMinutes : undefined,
+        expectedQuestions: isExamQuery ? detectRequestedQuestionCount(latestUserMessage) : undefined,
+        vigesimal: isExamQuery ? detectVigesimalRequest(latestUserMessage) : undefined,
+      });
       assistantMessage = contractReport.cleanOutput;
       if (contractReport.fixesApplied.length > 0) {
         console.log(`[DocumentContract] Normalización aplicada (${contractReport.fixesApplied.length} correcciones):`, contractReport.fixesApplied);

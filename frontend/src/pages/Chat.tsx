@@ -44,6 +44,7 @@ import {
 } from '@/lib/exportDoc'
 import { extractStructuredExamV2, structuredExamToPreviewMarkdown } from '@/lib/structuredExamRenderer'
 import { extractStructuredSessionV2, structuredSessionToPreviewMarkdown } from '@/lib/structuredSessionRenderer'
+import { exportMarkdownToPptx } from '@/lib/pptxExporter'
 import { remarkHtmlBreaks, copyTextToClipboard } from '@/lib/markdownPlugins'
 import type { Message, Conversation, PedagogicalSkill, PedagogicalAudit } from '@/types'
 import SkullLogo, { SkullSymbol } from '@/components/brand/SkullLogo'
@@ -4821,7 +4822,7 @@ function ChatMessage({
     }
   }
 
-  const handleDocExport = async (format: 'word' | 'pdf' | 'solution', docTitle: string, docContent: string) => {
+  const handleDocExport = async (format: 'word' | 'pdf' | 'pptx' | 'solution', docTitle: string, docContent: string) => {
     try {
       const exportOpts = { areaOverride: activeSkill.name }
       if (format === 'word') {
@@ -4832,6 +4833,14 @@ function ChatMessage({
         setIsExportingWord(true)
         await downloadTeacherSolutionDocx(docTitle, docContent, docTitle, exportOpts)
         toast.success(`Solucionario Docente "${docTitle}_Solucionario.docx" descargado.`)
+      } else if (format === 'pptx') {
+        setIsExportingPdf(true)
+        await exportMarkdownToPptx(docContent, {
+          title: docTitle,
+          subtitle: activeSkill.name,
+          filename: docTitle,
+        })
+        toast.success(`Presentación "${docTitle}.pptx" descargada.`)
       } else {
         setIsExportingPdf(true)
         await downloadPdfDoc(docTitle, docContent, docTitle, exportOpts)
@@ -5073,6 +5082,17 @@ function ChatMessage({
                       >
                         {isExportingPdf ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
                         <span>PDF</span>
+                      </button>
+
+                      {/* Botón Secundario: PowerPoint */}
+                      <button
+                        disabled={isExportingPdf}
+                        onClick={() => handleDocExport('pptx', activeDoc.title, activeDoc.content)}
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-amber-700 active:scale-95 transition-all cursor-pointer whitespace-nowrap disabled:opacity-75 disabled:cursor-not-allowed shadow-2xs"
+                        title="Descargar presentación en PowerPoint (.pptx)"
+                      >
+                        {isExportingPdf ? <Loader2 size={13} className="animate-spin" /> : <Download size={13} />}
+                        <span>PPTX</span>
                       </button>
 
                       {/* Botón Docente: Solucionario y Matriz aparte (solo cuando el documento incluye clave/matriz) */}

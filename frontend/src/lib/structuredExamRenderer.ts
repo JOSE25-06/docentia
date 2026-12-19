@@ -51,12 +51,13 @@ export interface StructuredExamV2 {
     secciones: Array<{
       titulo: string
       caso_lectura?: { titulo?: string | null; texto: string } | null
+      tabla_datos?: { titulo?: string | null; columnas: string[]; filas: string[][] } | null
       placeholder_imagen?: string | null
       preguntas: Array<
-        | { id: string; tipo: 'opcion_multiple'; enunciado: string; opciones: string[]; puntaje?: number }
-        | { id: string; tipo: 'verdadero_falso'; enunciado: string; lineas_justificacion?: number; puntaje?: number }
-        | { id: string; tipo: 'relacionar'; consigna: string; columna_izquierda: string[]; columna_derecha: string[]; puntaje?: number }
-        | { id: string; tipo: 'abierta'; enunciado: string; lineas_respuesta?: number; puntaje?: number }
+        | { id: string; tipo: 'opcion_multiple'; enunciado: string; opciones: string[]; puntaje?: number; tabla_datos?: { titulo?: string | null; columnas: string[]; filas: string[][] } | null }
+        | { id: string; tipo: 'verdadero_falso'; enunciado: string; lineas_justificacion?: number; puntaje?: number; tabla_datos?: { titulo?: string | null; columnas: string[]; filas: string[][] } | null }
+        | { id: string; tipo: 'relacionar'; consigna: string; columna_izquierda: string[]; columna_derecha: string[]; puntaje?: number; tabla_datos?: { titulo?: string | null; columnas: string[]; filas: string[][] } | null }
+        | { id: string; tipo: 'abierta'; enunciado: string; lineas_respuesta?: number; puntaje?: number; tabla_datos?: { titulo?: string | null; columnas: string[]; filas: string[][] } | null }
       >
     }>
   }
@@ -781,7 +782,7 @@ export function buildStructuredExamPdf(
   }
 
   const drawSectionTitle = (title: string) => {
-    ensureSpace(16)
+    ensureSpace(34)
     y += 3
     pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(12)
@@ -849,8 +850,12 @@ export function buildStructuredExamPdf(
   pdf.setFont('helvetica', 'bold')
   pdf.setFontSize(14)
   pdf.setTextColor(...RGB.navy)
-  pdf.text((exam.matriz_especificaciones.titulo || 'MATRIZ DE ESPECIFICACIONES').toUpperCase(), margin + usableW / 2, y + 4, { align: 'center' })
-  y += 7
+  const matrizTitleLines = pdf.splitTextToSize(
+    (exam.matriz_especificaciones.titulo || 'MATRIZ DE ESPECIFICACIONES').toUpperCase(),
+    usableW
+  )
+  pdf.text(matrizTitleLines, margin + usableW / 2, y + 4, { align: 'center' })
+  y += matrizTitleLines.length * lh(14, 1.2) + 2
   pdf.setFont('helvetica', 'italic')
   pdf.setFontSize(10)
   pdf.setTextColor(...RGB.textDark)
@@ -873,18 +878,35 @@ export function buildStructuredExamPdf(
   )
 
   drawSectionTitle('2. Matriz de especificaciones')
-  drawTable(
-    ['N.°', 'Capacidad', 'Desempeño precisado', 'Indicador', 'Dificultad / Nivel', 'Evidencia'],
-    exam.matriz_especificaciones.filas.map((f, idx) => [
-      String(f.numero ?? idx + 1),
-      f.capacidad,
-      f.desempeno_precisado,
-      f.indicador,
-      levelLabel(f),
-      f.evidencia,
-    ]),
-    [6, 16, 22, 22, 19, 15]
-  )
+  const isVigesimal = exam.examen_estudiante.tipo_evaluacion === 'vigesimal'
+  if (isVigesimal) {
+    drawTable(
+      ['N.°', 'Capacidad', 'Desempeño precisado', 'Indicador', 'Dificultad / Nivel', 'Puntaje', 'Evidencia'],
+      exam.matriz_especificaciones.filas.map((f, idx) => [
+        String(f.numero ?? idx + 1),
+        f.capacidad,
+        f.desempeno_precisado,
+        f.indicador,
+        levelLabel(f),
+        typeof f.puntaje === 'number' ? `${f.puntaje} pts` : '-',
+        f.evidencia,
+      ]),
+      [5, 15, 21, 21, 16, 8, 14]
+    )
+  } else {
+    drawTable(
+      ['N.°', 'Capacidad', 'Desempeño precisado', 'Indicador', 'Dificultad / Nivel', 'Evidencia'],
+      exam.matriz_especificaciones.filas.map((f, idx) => [
+        String(f.numero ?? idx + 1),
+        f.capacidad,
+        f.desempeno_precisado,
+        f.indicador,
+        levelLabel(f),
+        f.evidencia,
+      ]),
+      [6, 16, 22, 22, 19, 15]
+    )
+  }
 
   // ── BLOQUE 2: EXAMEN DEL ESTUDIANTE ──
   newPage()
@@ -980,6 +1002,41 @@ export function buildStructuredExamPdf(
       y += boxH + 5
     }
 
+    const renderStimulusTable = (tabla?: { titulo?: string | null; columnas: string[]; filas: string[][] } | null) => {
+      if (!tabla || !Array.isArray(tabla.columnas) || tabla.columnas.length === 0 || !Array.isArray(tabla.filas) || tabla.filas.length === 0) {
+        return
+      }
+      if (tabla.titulo) {
+        ensureSpace(14)
+        pdf.setFont('helvetica', 'bold')
+        pdf.setFontSize(9.5)
+        pdf.setTextColor(...RGB.navy)
+        pdf.text(tabla.titulo, margin, y + 3.5)
+        y += 5.5
+      }
+      const colCount = tabla.columnas.length
+      const pct = Math.floor(100 / colCount)
+      const colPcts = tabla.columnas.map((_, idx) => (idx === colCount - 1 ? 100 - pct * (colCount - 1) : pct))
+      drawTable(tabla.columnas, tabla.filas, colPcts)
+    }
+
+    renderStimulusTable(sec.tabla_datos)
+
+    if (sec.tabla_datos && Array.isArray(sec.tabla_datos.columnas) && sec.tabla_datos.columnas.length > 0 && Array.isArray(sec.tabla_datos.filas) && sec.tabla_datos.filas.length > 0) {
+      if (sec.tabla_datos.titulo) {
+        ensureSpace(14)
+        pdf.setFont('helvetica', 'bold')
+        pdf.setFontSize(9.5)
+        pdf.setTextColor(...RGB.navy)
+        pdf.text(sec.tabla_datos.titulo, margin, y + 3.5)
+        y += 5.5
+      }
+      const colCount = sec.tabla_datos.columnas.length
+      const pct = Math.floor(100 / colCount)
+      const colPcts = sec.tabla_datos.columnas.map((_, idx) => (idx === colCount - 1 ? 100 - pct * (colCount - 1) : pct))
+      drawTable(sec.tabla_datos.columnas, sec.tabla_datos.filas, colPcts)
+    }
+
     if (sec.placeholder_imagen && sec.placeholder_imagen.toLowerCase() !== 'null') {
       const boxH = 62 // ~6.2 cm
       ensureSpace(boxH + 6)
@@ -1054,6 +1111,20 @@ export function buildStructuredExamPdf(
         ensureSpace(qLines.length * lhQ + lCount * 7.5 + 5)
         pdf.text(qLines, margin, y + 4)
         y += qLines.length * lhQ + 2
+        if (q.tabla_datos && Array.isArray(q.tabla_datos.columnas) && q.tabla_datos.columnas.length > 0 && Array.isArray(q.tabla_datos.filas) && q.tabla_datos.filas.length > 0) {
+          if (q.tabla_datos.titulo) {
+            ensureSpace(14)
+            pdf.setFont('helvetica', 'bold')
+            pdf.setFontSize(9.5)
+            pdf.setTextColor(...RGB.navy)
+            pdf.text(q.tabla_datos.titulo, margin, y + 3.5)
+            y += 5.5
+          }
+          const colCount = q.tabla_datos.columnas.length
+          const pct = Math.floor(100 / colCount)
+          const colPcts = q.tabla_datos.columnas.map((_, idx) => (idx === colCount - 1 ? 100 - pct * (colCount - 1) : pct))
+          drawTable(q.tabla_datos.columnas, q.tabla_datos.filas, colPcts)
+        }
         pdf.setDrawColor(...RGB.border)
         pdf.setLineWidth(0.25)
         for (let li = 0; li < lCount; li++) {
@@ -1082,27 +1153,56 @@ export function buildStructuredExamPdf(
   // ── BLOQUE 4: CRITERIOS DE EVALUACIÓN Y RÚBRICA ──
   newPage()
   drawSectionTitle('CRITERIOS DE EVALUACIÓN Y RÚBRICA (USO DOCENTE)')
-  pdf.setFont('helvetica', 'italic')
-  pdf.setFontSize(9.5)
-  pdf.setTextColor(...RGB.textDark)
-  pdf.text(`Referencia normativa: ${exam.criterios_evaluacion.norma_referencia}`, margin, y + 3)
-  y += 7
+  if (isVigesimal) {
+    pdf.setFont('helvetica', 'italic')
+    pdf.setFontSize(9.5)
+    pdf.setTextColor(...RGB.textDark)
+    pdf.text(`Sistema de calificación: Escala vigesimal (0 a ${ex.puntaje_total || 20} puntos)`, margin, y + 3)
+    y += 7
 
-  drawTable(
-    ['Nivel', 'Descriptor observable MINEDU'],
-    exam.criterios_evaluacion.descriptores_minedu.map((d) => [
-      d.titulo ? `${d.nivel} – ${d.titulo}` : d.nivel,
-      d.descriptor,
-    ]),
-    [26, 74]
-  )
-
-  if (exam.criterios_evaluacion.rubrica.length > 0) {
     drawTable(
-      ['Criterio', 'AD (Destacado)', 'A (Esperado)', 'B (Proceso)', 'C (Inicio)'],
-      exam.criterios_evaluacion.rubrica.map((r) => [r.criterio, r.AD, r.A, r.B, r.C]),
-      [20, 20, 20, 20, 20]
+      ['Rango vigesimal', 'Nivel de logro', 'Descripción referencial'],
+      [
+        ['18 – 20', 'Logro destacado', 'Responde con precisión científica, interpreta datos y fundamenta sus respuestas de manera completa.'],
+        ['14 – 17', 'Logro esperado', 'Identifica y explica los conceptos principales con argumentos pertinentes y sustento adecuado.'],
+        ['11 – 13', 'En proceso', 'Muestra comprensión parcial; requiere mayor precisión o sustento en sus explicaciones.'],
+        ['00 – 10', 'En inicio', 'Presenta dificultades en la comprensión de los conceptos y en la argumentación científica.'],
+      ],
+      [22, 24, 54]
     )
+
+    drawTable(
+      ['N.°', 'Criterio / Indicador de evaluación', 'Puntaje máx.'],
+      exam.matriz_especificaciones.filas.map((f, idx) => [
+        String(f.numero ?? idx + 1),
+        f.indicador || f.desempeno_precisado,
+        typeof f.puntaje === 'number' ? `${f.puntaje} pts` : '-',
+      ]),
+      [10, 72, 18]
+    )
+  } else {
+    pdf.setFont('helvetica', 'italic')
+    pdf.setFontSize(9.5)
+    pdf.setTextColor(...RGB.textDark)
+    pdf.text(`Referencia normativa: ${exam.criterios_evaluacion.norma_referencia}`, margin, y + 3)
+    y += 7
+
+    drawTable(
+      ['Nivel', 'Descriptor observable MINEDU'],
+      exam.criterios_evaluacion.descriptores_minedu.map((d) => [
+        d.titulo ? `${d.nivel} – ${d.titulo}` : d.nivel,
+        d.descriptor,
+      ]),
+      [26, 74]
+    )
+
+    if (exam.criterios_evaluacion.rubrica.length > 0) {
+      drawTable(
+        ['Criterio', 'AD (Destacado)', 'A (Esperado)', 'B (Proceso)', 'C (Inicio)'],
+        exam.criterios_evaluacion.rubrica.map((r) => [r.criterio, r.AD, r.A, r.B, r.C]),
+        [20, 20, 20, 20, 20]
+      )
+    }
   }
 
   // Pie de página discreto en todas las páginas

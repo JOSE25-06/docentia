@@ -58,6 +58,11 @@ import {
   buildStructuredExamPdf,
   extractStructuredExamV2,
 } from './structuredExamRenderer'
+import {
+  buildStructuredSessionDocx,
+  buildStructuredSessionPdf,
+  extractStructuredSessionV2,
+} from './structuredSessionRenderer'
 
 export interface DocFormatOptions {
   fontFamilyCss?: string
@@ -4603,6 +4608,28 @@ export async function downloadWordDoc(
 ) {
   const fmt = { ...DEFAULT_LEGAL_FORMAT, ...options } as Required<DocFormatOptions>
 
+  // 0B. Capa 2 directa: Sesión de Aprendizaje JSON V2
+  const structuredSession = extractStructuredSessionV2(content)
+  if (structuredSession) {
+    const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
+    const letterhead = getSavedLetterhead()
+    const docS = buildStructuredSessionDocx(structuredSession, {
+      schoolName: letterhead?.firmName || eduMeta.schoolName || '',
+      teacherName: letterhead?.attorneyName || eduMeta.teacherName || '',
+      year: eduMeta.year,
+    })
+    const blob = await Packer.toBlob(docS)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = buildSafeDownloadFilename(filename || title, 'docx', 'Sesion_Aprendizaje_CNEB')
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    return
+  }
+
   // 0A. Capa 2 directa: Examen Estructurado JSON V2 (4 bloques con saltos de página)
   const structuredV2 = extractStructuredExamV2(content)
   if (structuredV2) {
@@ -6217,6 +6244,22 @@ async function buildPdfDocInstance(
 ): Promise<{ pdf: jsPDF; downloadFilename: string }> {
   const downloadFilename = buildSafeDownloadFilename(filename || title, 'pdf', 'Documento_Pedagogico')
 
+  // 0B. Capa 2 directa PDF: Sesión de Aprendizaje JSON V2
+  const structuredSession = extractStructuredSessionV2(content)
+  if (structuredSession) {
+    const eduMeta = getActiveEducationalLetterhead(content, title, options?.areaOverride)
+    const letterhead = getSavedLetterhead()
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+    buildStructuredSessionPdf(pdf, structuredSession, {
+      schoolName: letterhead?.firmName || eduMeta.schoolName || '',
+      year: eduMeta.year,
+    })
+    return {
+      pdf,
+      downloadFilename: buildSafeDownloadFilename(filename || title, 'pdf', 'Sesion_Aprendizaje_CNEB'),
+    }
+  }
+
   // 0A. Capa 2 directa PDF: Examen Estructurado JSON V2 (4 bloques con saltos de página)
   const structuredV2 = extractStructuredExamV2(content)
   if (structuredV2) {
@@ -7290,6 +7333,19 @@ export function extractDocumentFromMessage(rawContent: string): {
         document: {
           title: structuredV2.examen_estudiante.titulo || 'Evaluación Escrita CNEB',
           type: 'EVALUACIÓN ESCRITA CNEB',
+          content: blockContent,
+        },
+      }
+    }
+
+    // Fast-path para Sesión de Aprendizaje JSON V2
+    const structuredSessionV2 = extractStructuredSessionV2(blockContent)
+    if (structuredSessionV2) {
+      return {
+        conversationalText,
+        document: {
+          title: structuredSessionV2.datos_informativos.titulo || 'Sesión de Aprendizaje CNEB',
+          type: 'SESIÓN DE APRENDIZAJE OFICIAL CNEB',
           content: blockContent,
         },
       }

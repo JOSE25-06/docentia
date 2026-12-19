@@ -20,6 +20,12 @@ import { buildStudentExamPdf } from '../lib/pdfTemplates'
 import { parseExamToIR } from '../lib/examDocumentIR'
 import { structuredExamToPreviewMarkdown } from '../lib/structuredExamRenderer'
 import {
+  extractStructuredSessionV2,
+  buildStructuredSessionDocx,
+  buildStructuredSessionPdf,
+  structuredSessionToPreviewMarkdown,
+} from '../lib/structuredSessionRenderer'
+import {
   buildStructuredExamDocx,
   buildStructuredExamPdf,
   extractStructuredExamV2,
@@ -475,5 +481,49 @@ b) Lobo marino`
     // 6) Cero JSON crudo ni fugas de IA
     expect(plainXmlText).not.toContain('matriz_especificaciones')
     expect(plainXmlText).not.toContain('No puedo generar')
+  })
+
+  it('renders StructuredSessionV2 JSON to DOCX, PDF and clean preview Markdown', async () => {
+    const sessionJson = JSON.stringify({
+      nivel: 'Primaria',
+      datos_informativos: {
+        titulo: 'Ecosistemas y cadenas alimentarias',
+        institucion: 'I.E. Nuevo Horizonte',
+        docente: 'Prof. Lucía',
+        area: 'Ciencia y Tecnología',
+        grado_seccion: '5.° "A"',
+        duracion_total_min: 90,
+      },
+      proposito_aprendizaje: {
+        competencia_cneb: 'Explica el mundo físico basándose en conocimientos sobre los seres vivos.',
+        capacidades: ['Comprende y usa conocimientos'],
+        desempeno_oficial_cneb: 'Describe ecosistemas y cadenas alimentarias.',
+        desempeno_precisado: 'Explica la relación entre productores y consumidores.',
+        criterios_evaluacion: ['Identifica productores y consumidores'],
+        evidencia_aprendizaje: 'Esquema de cadena alimentaria local',
+        enfoque_transversal: 'Enfoque Ambiental',
+      },
+      situacion_significativa: 'En nuestra comunidad observamos cambios en la laguna local.',
+      secuencia_didactica: {
+        inicio: { duracion_min: 15, procesos_pedagogicos: ['Motivación'], actividades_docente_estudiante: ['Observan lámina'] },
+        desarrollo: { duracion_min: 60, procesos_pedagogicos: ['Indagación'], actividades_docente_estudiante: ['Elaboran cadena trófica'] },
+        cierre: { duracion_min: 15, procesos_pedagogicos: ['Metacognición'], actividades_docente_estudiante: ['Reflexionan sobre lo aprendido'] },
+      },
+      lista_cotejo: [{ criterio: 'Identifica productores y consumidores' }],
+    })
+
+    const parsed = extractStructuredSessionV2(`\`\`\`document\n${sessionJson}\n\`\`\``)
+    expect(parsed).not.toBeNull()
+    const docx = buildStructuredSessionDocx(parsed!, { year: '2026' })
+    const buf = await Packer.toBuffer(docx)
+    expect(buf.byteLength).toBeGreaterThan(2500)
+
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+    buildStructuredSessionPdf(pdf, parsed!, { year: '2026' })
+    expect(pdf.output().startsWith('%PDF-')).toBe(true)
+
+    const md = structuredSessionToPreviewMarkdown(parsed!)
+    expect(md).toContain('## IV. SECUENCIA DIDÁCTICA')
+    expect(md).toContain('60 min')
   })
 })

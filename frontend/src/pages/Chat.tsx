@@ -43,6 +43,7 @@ import {
   formatMathForPlainExport
 } from '@/lib/exportDoc'
 import { extractStructuredExamV2, structuredExamToPreviewMarkdown } from '@/lib/structuredExamRenderer'
+import { extractStructuredSessionV2, structuredSessionToPreviewMarkdown } from '@/lib/structuredSessionRenderer'
 import { remarkHtmlBreaks, copyTextToClipboard } from '@/lib/markdownPlugins'
 import type { Message, Conversation, PedagogicalSkill, PedagogicalAudit } from '@/types'
 import SkullLogo, { SkullSymbol } from '@/components/brand/SkullLogo'
@@ -5262,7 +5263,8 @@ function ChatMessage({
                   {/* HOJA A4 SIMULADA EN EL CHAT (Hoja Blanca MINEDU Nítida) */}
                   {showDocPreview && (() => {
                     const structuredExam = extractStructuredExamV2(activeDoc.content)
-                    const isPractice = structuredExam ? false : isPracticeDoc(activeDoc.content, activeDoc.title)
+                    const structuredSession = structuredExam ? null : extractStructuredSessionV2(activeDoc.content)
+                    const isPractice = structuredExam || structuredSession ? false : isPracticeDoc(activeDoc.content, activeDoc.title)
                     const letterhead = getActiveEducationalLetterhead(activeDoc.content, activeDoc.title, activeSkill.name)
 
                     if (isPractice) {
@@ -5406,7 +5408,9 @@ function ChatMessage({
                     // Previsualización de Documento Estándar (Sesión de Aprendizaje, Rúbrica o Examen JSON V2)
                     const previewSource = structuredExam
                       ? structuredExamToPreviewMarkdown(structuredExam)
-                      : activeDoc.content
+                      : structuredSession
+                        ? structuredSessionToPreviewMarkdown(structuredSession)
+                        : activeDoc.content
                     const formattedContent = sanitizePedagogicalBlanks(previewSource)
                       .replace(/\r\n/g, '\n')
                       .replace(/\[(?:IMAGEN|DIBUJO|ILUSTRACI[OÓ]N):\s*((?:https?:\/\/|\/assets\/)[^\s\]]+)\]/gi, '![Ilustración Pedagógica]($1)')

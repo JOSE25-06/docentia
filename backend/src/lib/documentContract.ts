@@ -8,6 +8,7 @@
  */
 
 import { extractStructuredExamJson, validateAndNormalizeStructuredExamV2 } from './examSchema';
+import { extractStructuredSessionJson, validateAndNormalizeStructuredSessionV2 } from './sessionSchema';
 
 export interface MultipleChoiceExercise {
   numero: number;
@@ -176,6 +177,30 @@ export function validateAndNormalizeDocumentOutput(raw: string): DocumentContrac
         tableCount: 0,
         exerciseCount: v2Report.questionCount,
         hasAnswerKey: (v2Report.normalized.clave_respuestas || []).length > 0,
+        fixesApplied: fixes,
+        cleanOutput,
+      };
+    }
+  }
+
+  // 0b. Fast-path para Sesión de Aprendizaje JSON V2
+  const structuredSession = extractStructuredSessionJson(content);
+  if (structuredSession) {
+    const sReport = validateAndNormalizeStructuredSessionV2(structuredSession);
+    if (sReport.normalized) {
+      const normalizedJson = JSON.stringify(sReport.normalized, null, 2);
+      const cleanOutput = `\`\`\`document\n${normalizedJson}\n\`\`\``;
+      fixes.push(
+        sReport.valid
+          ? `Sesión JSON V2 validada (${sReport.totalMinutes} min exactos).`
+          : sReport.errors.join('; ')
+      );
+      return {
+        isValid: sReport.valid,
+        hasDocumentBlock: true,
+        tableCount: 3,
+        exerciseCount: (sReport.normalized.lista_cotejo || []).length,
+        hasAnswerKey: false,
         fixesApplied: fixes,
         cleanOutput,
       };

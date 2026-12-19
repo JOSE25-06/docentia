@@ -1,0 +1,14 @@
+{
+  "name": "docentia-poc",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "poc": "node run_poc.mjs"
+  },
+  "dependencies": {
+    "docx": "^9.7.1",
+    "jspdf": "^4.2.1",
+    "pptxgenjs": "^4.0.1"
+  }
+}

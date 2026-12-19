@@ -1,0 +1,90 @@
+{
+  "nivel": "Secundaria",
+  "matriz_especificaciones": {
+    "titulo": "Matriz de Especificaciones - Ciencia y Tecnología (IV Bimestre)",
+    "institucion": "I.E. Nuevo Horizonte",
+    "area": "Ciencia y Tecnología",
+    "grado_seccion": "2.° \"A\" - Secundaria",
+    "duracion_minutos": 45,
+    "competencia_cneb": "Explica el mundo físico basándose en conocimientos sobre los seres vivos, materia y energía, biodiversidad, Tierra y universo.",
+    "filas": [
+      { "id": "q1", "capacidad": "Comprende y usa conocimientos", "desempeno_precisado": "Identifica factores abióticos", "indicador": "Distingue componente abiótico en ecosistema costero", "dificultad": "Básico", "evidencia": "Selección múltiple" },
+      { "id": "q2", "capacidad": "Comprende y usa conocimientos", "desempeno_precisado": "Reconoce productores", "indicador": "Identifica rol productor de la totora", "dificultad": "Básico", "evidencia": "Selección múltiple" },
+      { "id": "q3", "capacidad": "Comprende y usa conocimientos", "desempeno_precisado": "Analiza cadenas tróficas", "indicador": "Predice impacto directo en consumidores primarios", "dificultad": "Intermedio", "evidencia": "Selección múltiple" },
+      { "id": "q4", "capacidad": "Comprende y usa conocimientos", "desempeno_precisado": "Explica rol de descomponedores", "indicador": "Identifica función de hongos y bacterias", "dificultad": "Básico", "evidencia": "Selección múltiple" },
+      { "id": "q5", "capacidad": "Comprende y usa conocimientos", "desempeno_precisado": "Evalúa flujo de energía", "indicador": "Justifica disminución energética trófica", "dificultad": "Intermedio", "evidencia": "V/F con justificación" },
+      { "id": "q6", "capacidad": "Comprende y usa conocimientos", "desempeno_precisado": "Distingue autótrofos", "indicador": "Refuta afirmación sobre productores", "dificultad": "Básico", "evidencia": "V/F con justificación" },
+      { "id": "q7", "capacidad": "Evalúa implicancias del saber", "desempeno_precisado": "Evalúa deforestación", "indicador": "Sustenta impacto en redes amazónicas", "dificultad": "Intermedio", "evidencia": "V/F con justificación" },
+      { "id": "q8", "capacidad": "Comprende y usa conocimientos", "desempeno_precisado": "Clasifica niveles tróficos", "indicador": "Relaciona organismos con su nivel", "dificultad": "Básico", "evidencia": "Relación de columnas" },
+      { "id": "q9", "capacidad": "Evalúa implicancias del saber", "desempeno_precisado": "Analiza red trófica", "indicador": "Explica efecto de pérdida de mangle rojo", "dificultad": "Avanzado", "evidencia": "Respuesta abierta" },
+      { "id": "q10", "capacidad": "Evalúa implicancias del saber", "desempeno_precisado": "Analiza equilibrio ecológico", "indicador": "Explica efecto cascada en peces y pelícanos", "dificultad": "Avanzado", "evidencia": "Respuesta abierta" },
+      { "id": "q11", "capacidad": "Evalúa implicancias del saber", "desempeno_precisado": "Identifica impacto ambiental", "indicador": "Explica consecuencias de minería en Madre de Dios", "dificultad": "Intermedio", "evidencia": "Respuesta abierta" },
+      { "id": "q12", "capacidad": "Evalúa implicancias del saber", "desempeno_precisado": "Propone soluciones", "indicador": "Formula solución viable fundamentada", "dificultad": "Avanzado", "evidencia": "Respuesta abierta" }
+    ]
+  },
+  "examen_estudiante": {
+    "titulo": "EVALUACIÓN DE CIENCIA Y TECNOLOGÍA - IV BIMESTRE",
+    "area": "Ciencia y Tecnología",
+    "grado_seccion": "2.° \"A\" - Secundaria",
+    "duracion_minutos": 45,
+    "instrucciones": [
+      "Lee atentamente cada pregunta antes de responder.",
+      "En opción múltiple marca una sola alternativa. En V/F justifica brevemente."
+    ],
+    "secciones": [
+      {
+        "titulo": "I. OPCIÓN MÚLTIPLE",
+        "preguntas": [
+          { "id": "q1", "tipo": "opcion_multiple", "enunciado": "En el bosque seco de Tumbes, ¿cuál es un factor abiótico?", "opciones": ["Algarrobo", "Humedad relativa", "Zorro costeño", "Iguana"] },
+          { "id": "q2", "tipo": "opcion_multiple", "enunciado": "En los totorales del lago Titicaca, la totora cumple el rol de:", "opciones": ["Consumidor primario", "Productor", "Descomponedor", "Depredador"] },
+          { "id": "q3", "tipo": "opcion_multiple", "enunciado": "Si desaparece el pasto nativo en la puna, ¿qué nivel se afecta directamente?", "opciones": ["Consumidores primarios (vicuñas)", "Descomponedores", "Consumidores terciarios", "Productores"] },
+          { "id": "q4", "tipo": "opcion_multiple", "enunciado": "En la selva amazónica, hongos y bacterias cumplen el rol de:", "opciones": ["Productores", "Consumidores secundarios", "Descomponedores", "Herbívoros"] }
+        ]
+      },
+      {
+        "titulo": "II. VERDADERO O FALSO",
+        "preguntas": [
+          { "id": "q5", "tipo": "verdadero_falso", "enunciado": "La energía disminuye al avanzar hacia niveles tróficos superiores.", "lineas_justificacion": 2 },
+          { "id": "q6", "tipo": "verdadero_falso", "enunciado": "Los productores obtienen energía consumiendo a otros seres vivos.", "lineas_justificacion": 2 },
+          { "id": "q7", "tipo": "verdadero_falso", "enunciado": "La deforestación amazónica altera las redes alimentarias locales.", "lineas_justificacion": 2 }
+        ]
+      },
+      {
+        "titulo": "III. RELACIONA",
+        "preguntas": [
+          { "id": "q8", "tipo": "relacionar", "consigna": "Relaciona cada organismo con su nivel trófico:", "columna_izquierda": ["1. Ichu", "2. Zooplancton", "3. Pez pequeño", "4. Pelícano"], "columna_derecha": ["A. Consumidor primario", "B. Productor", "C. Consumidor secundario", "D. Consumidor terciario"] }
+        ]
+      },
+      {
+        "titulo": "IV. ANALIZA UNA RED TRÓFICA",
+        "placeholder_imagen": "Red trófica del manglar de Tumbes (productores, consumidores primarios, secundarios y pelícano)",
+        "preguntas": [
+          { "id": "q9", "tipo": "abierta", "enunciado": "Si desaparece el mangle rojo, explica qué ocurriría con los consumidores primarios.", "lineas_respuesta": 4 },
+          { "id": "q10", "tipo": "abierta", "enunciado": "Si disminuye la población de peces, ¿cómo cambia la población de pelícanos?", "lineas_respuesta": 4 }
+        ]
+      },
+      {
+        "titulo": "V. SITUACIÓN REAL DEL PERÚ",
+        "caso_lectura": { "titulo": "Minería informal en Madre de Dios", "texto": "La minería aurífera ilegal ha deforestado riberas y liberado mercurio en ríos amazónicos, reduciendo peces y aves." },
+        "preguntas": [
+          { "id": "q11", "tipo": "abierta", "enunciado": "Identifica el problema ambiental y explica dos consecuencias en la red alimentaria.", "lineas_respuesta": 4 },
+          { "id": "q12", "tipo": "abierta", "enunciado": "Propón una solución concreta, viable y fundamentada.", "lineas_respuesta": 4 }
+        ]
+      }
+    ]
+  },
+  "clave_respuestas": [
+    { "id": "q1", "respuesta_correcta": "b) Humedad relativa", "fundamentacion_cientifica": "Factor físico no vivo.", "criterio_evaluacion": "Distingue factores." },
+    { "id": "q2", "respuesta_correcta": "b) Productor", "fundamentacion_cientifica": "Realiza fotosíntesis.", "criterio_evaluacion": "Identifica productores." },
+    { "id": "q3", "respuesta_correcta": "a) Consumidores primarios", "fundamentacion_cientifica": "Dependen del pasto.", "criterio_evaluacion": "Analiza cadenas." },
+    { "id": "q4", "respuesta_correcta": "c) Descomponedores", "fundamentacion_cientifica": "Reciclan materia orgánica.", "criterio_evaluacion": "Reconoce descomponedores." },
+    { "id": "q5", "respuesta_correcta": "V", "fundamentacion_cientifica": "Solo ~10% pasa al siguiente nivel.", "criterio_evaluacion": "Justifica flujo energético." },
+    { "id": "q6", "respuesta_correcta": "F", "fundamentacion_cientifica": "Son autótrofos.", "criterio_evaluacion": "Distingue autótrofos." },
+    { "id": "q7", "respuesta_correcta": "V", "fundamentacion_cientifica": "Reduce hábitat y alimento.", "criterio_evaluacion": "Evalúa impacto." },
+    { "id": "q8", "respuesta_correcta": "1-B, 2-A, 3-C, 4-D", "fundamentacion_cientifica": "Correspondencia trófica.", "criterio_evaluacion": "Asocia niveles." },
+    { "id": "q9", "respuesta_correcta": "Disminuyen cangrejos y caracoles.", "fundamentacion_cientifica": "Pérdida de base trófica.", "criterio_evaluacion": "Explica consecuencias." },
+    { "id": "q10", "respuesta_correcta": "Disminuyen pelícanos por falta de alimento.", "fundamentacion_cientifica": "Efecto cascada.", "criterio_evaluacion": "Analiza equilibrio." },
+    { "id": "q11", "respuesta_correcta": "Contaminación por mercurio y bioacumulación.", "fundamentacion_cientifica": "Afecta toda la cadena.", "criterio_evaluacion": "Identifica problema." },
+    { "id": "q12", "respuesta_correcta": "Reforestación y control de minería ilegal.", "fundamentacion_cientifica": "Restaura hábitat.", "criterio_evaluacion": "Propone solución." }
+  ]
+}

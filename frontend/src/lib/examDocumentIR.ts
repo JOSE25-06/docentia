@@ -387,10 +387,13 @@ export function parseExamToIR(
         })
       } else if (isTF) {
         qCounter++
+        const cleanTfStatement = statement
+          .replace(/\s*(?:[\[\(]\s*[VX]?\s*[\]\)]\s*){1,2}(?:[VF]\s*)?$/i, '')
+          .trim()
         currentSection.blocks.push({
           kind: 'tf',
           num: qCounter,
-          statement,
+          statement: cleanTfStatement || statement,
           justificationLines: Math.max(1, openLines),
         })
       } else {

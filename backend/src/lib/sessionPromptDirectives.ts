@@ -64,11 +64,22 @@ export function detectDocumentRequestFlags(latestUserMessage: string): DocumentR
     explicitSessionSubject &&
     COMPLETE_PACK_BUNDLE_PATTERN.test(text);
 
+  const explicitExamSubject =
+    /\b(?:examen(?:es)?|evaluaci[oó]n\s+(?:diagn[oó]stica|bimestral|trimestral|escrita|mensual|parcial|final|sumativa|de\s+unidad|de\s+salida|de\s+entrada|censal)|prueba\s+(?:escrita|objetiva|diagn[oó]stica|bimestral|trimestral|de\s+entrada|de\s+salida|calificada))\b/i.test(
+      text
+    );
+
+  const isExplicitInstrumentOnly =
+    /^\s*(?:crea|elabora|dise[ñn]a|prepara|hazme|dame|genera|redacta|planifica|necesito)?\s*(?:una?|las?|mi)?\s*(?:instrumento|lista\s+de\s+cotejo|r[uú]brica|matriz\s+de\s+evaluaci[oó]n|escala\s+de\s+valoraci[oó]n|gu[ií]a\s+de\s+observaci[oó]n|registro\s+auxiliar)\b/i.test(
+      text
+    );
+
   const isInstrumentQuery =
     hasInstrumentKeyword &&
     !isCompletePackQuery &&
     !explicitUnitSubject &&
-    !explicitSessionSubject;
+    !explicitSessionSubject &&
+    (isExplicitInstrumentOnly || !explicitExamSubject);
 
   const isSessionQuery =
     !isPupiletrasQuery &&
@@ -87,7 +98,9 @@ export function detectDocumentRequestFlags(latestUserMessage: string): DocumentR
     /\bficha\s+informativa\b/i.test(text);
 
   const isTwoColumnExplicit =
-    /pr[aá]ctica\s+dirigida\s+a\s+2\s+columnas|doble\s+columna|2\s+columnas/i.test(text);
+    /(?:pr[aá]ctica\s+dirigida\s+a\s+2\s+columnas|doble\s+columna|(?<!no\s+uses?\s)(?<!no\s+usar\s)\b2\s+columnas\b)/i.test(
+      text
+    ) && !/\bno\s+(?:uses?|usar|apliques?)\s+(?:2|dos)\s+columnas\b/i.test(text);
 
   const isExamQuery =
     !isInstrumentQuery &&
@@ -98,9 +111,7 @@ export function detectDocumentRequestFlags(latestUserMessage: string): DocumentR
     !isSessionQuery &&
     !isSimulacroMineduQuery &&
     !isTwoColumnExplicit &&
-    /\b(?:examen(?:es)?|evaluaci[oó]n\s+(?:diagn[oó]stica|bimestral|trimestral|escrita|mensual|parcial|final|sumativa|de\s+unidad|de\s+salida|de\s+entrada|censal)|prueba\s+(?:escrita|objetiva|diagn[oó]stica|bimestral|trimestral|de\s+entrada|de\s+salida|calificada))\b/i.test(
-      text
-    );
+    explicitExamSubject;
 
   const isActivityWorksheetQuery =
     !isInstrumentQuery &&

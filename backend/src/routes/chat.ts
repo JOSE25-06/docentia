@@ -1645,7 +1645,7 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
     effectiveSystemPrompt = TAXONOMY_DIRECTIVE + TEMPLATE_DIRECTIVE + VISUAL_DIRECTIVE + PRACTICE_DIRECTIVE + CONTEXT_DIRECTIVE + effectiveSystemPrompt;
 
     // Para consultas conversacionales rápidas (sin redacción formal ni documentos extensos), compactar el prompt
-    if (!requiresHighCapacity) {
+    if (!requiresHighCapacity && !isExamQuery) {
       effectiveSystemPrompt = getLeanSystemPrompt(agentId, effectiveSystemPrompt);
     }
 
@@ -1654,12 +1654,18 @@ En Inicial y 1.°/2.° de Primaria, el aprendizaje es PREPONDERANTEMENTE VISUAL 
       if (
         m.role === 'assistant' &&
         typeof m.content === 'string' &&
-        (m.content.includes('Mi labor en la plataforma SKULL') || m.content.includes('Mi labor en la plataforma Docentia')) &&
-        (hasLargeDoc || isDocRequest)
+        (
+          m.content.includes('Mi labor en la plataforma SKULL') ||
+          m.content.includes('Mi labor en la plataforma Docentia') ||
+          /no\s+puedo\s+(?:generar|entregarte)\s+(?:los\s+)?archivos\s+(?:docx|word|pdf)/i.test(m.content) ||
+          /solo\s+puedo\s+responder\s+con\s+texto/i.test(m.content) ||
+          /no\s+tengo\s+acceso\s+a\s+herramientas/i.test(m.content)
+        ) &&
+        (hasLargeDoc || isDocRequest || isExamQuery)
       ) {
         return {
           ...m,
-          content: 'Entendido, colega. Procedo de inmediato con la revisión y optimización pedagógica de tu documento curricular.',
+          content: 'Entendido, colega. Procedo de inmediato con la generación del documento en el bloque ```document para su descarga automática en Word y PDF.',
         };
       }
       return m;

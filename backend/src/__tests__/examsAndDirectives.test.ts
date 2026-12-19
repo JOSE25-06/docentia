@@ -263,5 +263,13 @@ SOLUCIONARIO:
       expect(contract.cleanOutput.startsWith('```document')).toBe(true);
       expect(contract.cleanOutput).not.toContain('Aquí tienes');
     });
+
+    it('detects exam requests even when prompt mentions rúbrica, matriz, or 2 columnas', () => {
+      const flags = detectDocumentRequestFlags(
+        'Genera un examen de Ciencia y Tecnología para 2do secundaria con matriz de especificaciones, examen, clave y rúbrica. No uses 2 columnas.'
+      );
+      expect(flags.isExamQuery).toBe(true);
+      expect(flags.isInstrumentQuery).toBe(false);
+    });
   });
 });

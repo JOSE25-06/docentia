@@ -79,3 +79,33 @@
 | Armado DOCX / PDF / PPTX | `docx` + `PptxGenJS` + `jsPDF` | **$0.00** (cómputo cliente/Node) | N/A |
 
 **Costo total estimado por documento:** **~$0.003 – $0.011 USD** (menos de 1.5 centavos de dólar por documento completo con imagen incluida).
+
+---
+
+## 7. Motor de calidad de documentos (Sesión V3 y Examen V2)
+
+**Problema que resuelve:** el prompt anterior le entregaba al modelo una plantilla con frases genéricas ("Presentación del reto…") y el modelo las copiaba. Ahora la IA solo decide el *contenido* y todo lo demás es determinista.
+
+```text
+Mensaje del docente
+   │  detectDocumentRequestFlags + detectRequestedDuration / QuestionCount / Vigesimal
+   ▼
+Directiva JSON (sessionJsonDirective.ts · buildOfficialExamDirective)
+   │  estándar de calidad medible + ejemplo de profundidad + procesos didácticos por área
+   ▼
+Modelo (OpenRouter, streaming)
+   ▼
+Quality Gate (documentRepair.ts) ── sessionSchema.assessSessionQuality / examSchema.assessExamQuality
+   ├─ sin observaciones ───────────────────────────────► se entrega
+   └─ con observaciones ──► 1 reintento no-streaming con el feedback exacto ──► se conserva la mejor versión
+   ▼
+Normalización determinista (documentContract.ts)
+   │  tiempos exactos (pasos → momento → sesión), puntaje vigesimal = 20, numeración, posición de la
+   │  alternativa correcta equilibrada A–D, clave sincronizada
+   ▼
+Render sin IA: structuredSessionRenderer.ts / structuredExamRenderer.ts → DOCX · PDF · vista previa
+```
+
+**Sesión V3** (compatible con V2): `pasos[]` por momento (qué dice/hace el docente, qué hacen los estudiantes, preguntas guía, producto), `ficha_estudiante` con contenido real y `clave_docente`, `rubrica` AD/A/B/C, `atencion_diversidad` (DUA), `retroalimentacion`, `tarea_extension`, `reflexion_docente`.
+**Examen V2+**: `nivel_cognitivo` (Bloom) por ítem, `procedimiento`, `errores_frecuentes` y `criterios_puntaje` en la clave, puntaje por pregunta visible en modo vigesimal.
+**Plantilla propia del docente**: si el aula tiene plantilla (o adjunta una), se mantiene el modo "rellenado" Markdown para respetar su formato.

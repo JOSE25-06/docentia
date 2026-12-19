@@ -17,6 +17,7 @@ import {
   WidthType,
 } from 'docx'
 import { jsPDF } from 'jspdf'
+import { patchPdfSafeText } from './pdfSafeText'
 
 export interface StructuredExamV2 {
   matriz_especificaciones: {
@@ -35,6 +36,8 @@ export interface StructuredExamV2 {
       indicador: string
       dificultad: string
       evidencia: string
+      nivel_cognitivo?: string
+      puntaje?: number
     }>
   }
   examen_estudiante: {
@@ -64,6 +67,9 @@ export interface StructuredExamV2 {
     fundamentacion_cientifica: string
     criterio_evaluacion: string
     puntaje?: number
+    procedimiento?: string
+    errores_frecuentes?: string
+    criterios_puntaje?: string
   }>
   criterios_evaluacion: {
     norma_referencia: string
@@ -83,6 +89,25 @@ const PALETTE = {
   white: 'FFFFFF',
   black: '000000',
 } as const
+
+
+/** Sufijo de puntaje visible solo en evaluación vigesimal: " (2 pts)". */
+function ptsSuffix(q: { puntaje?: number }, tipo: 'competencias' | 'vigesimal'): string {
+  return tipo === 'vigesimal' && typeof q.puntaje === 'number' && q.puntaje > 0 ? `  (${q.puntaje} pts)` : ''
+}
+
+/** Texto enriquecido de la clave: fundamentación + procedimiento + errores frecuentes + criterios de puntaje. */
+function keyDetail(k: StructuredExamV2['clave_respuestas'][number]): string {
+  const parts = [k.fundamentacion_cientifica]
+  if (k.procedimiento?.trim()) parts.push(`Procedimiento: ${k.procedimiento.trim()}`)
+  if (k.errores_frecuentes?.trim()) parts.push(`Errores frecuentes: ${k.errores_frecuentes.trim()}`)
+  if (k.criterios_puntaje?.trim()) parts.push(`Puntaje: ${k.criterios_puntaje.trim()}`)
+  return parts.filter(Boolean).join('\n')
+}
+
+function levelLabel(f: { dificultad: string; nivel_cognitivo?: string }): string {
+  return f.nivel_cognitivo ? `${f.dificultad} · ${f.nivel_cognitivo}` : f.dificultad
+}
 
 const FONT_NAME = 'Arial'
 const USABLE_DXA = Math.floor(convertMillimetersToTwip(170)) // 210 - 20 - 20 = 170 mm
@@ -204,19 +229,22 @@ function makeDocxTable(headers: string[], rows: string[][], colPcts?: number[]):
                   shading: ri % 2 === 1 ? { fill: PALETTE.placeholderBg, type: ShadingType.CLEAR } : undefined,
                   margins: pad,
                   borders: { top: bdr, bottom: bdr, left: bdr, right: bdr },
-                  children: [
-                    new Paragraph({
-                      spacing: { before: 0, after: 0, line: 276 },
-                      children: [
-                        new TextRun({
-                          text: r[ci] || '',
-                          font: FONT_NAME,
-                          size: 20,
-                          color: PALETTE.black,
-                        }),
-                      ],
-                    }),
-                  ],
+                  children: String(r[ci] || '')
+                    .split('\n')
+                    .map(
+                      (ln) =>
+                        new Paragraph({
+                          spacing: { before: 0, after: 30, line: 276 },
+                          children: [
+                            new TextRun({
+                              text: ln,
+                              font: FONT_NAME,
+                              size: 20,
+                              color: PALETTE.black,
+                            }),
+                          ],
+                        })
+                    ),
                 })
             ),
           })
@@ -287,16 +315,16 @@ export function buildStructuredExamDocx(
   children.push(makeDocxSectionTitle('2. Matriz de especificaciones'))
   children.push(
     makeDocxTable(
-      ['N.°', 'Capacidad', 'Desempeño precisado', 'Indicador', 'Dificultad', 'Evidencia'],
+      ['N.°', 'Capacidad', 'Desempeño precisado', 'Indicador', 'Dificultad / Nivel', 'Evidencia'],
       exam.matriz_especificaciones.filas.map((f, idx) => [
         String(f.numero ?? idx + 1),
         f.capacidad,
         f.desempeno_precisado,
         f.indicador,
-        f.dificultad,
+        levelLabel(f),
         f.evidencia,
       ]),
-      [7, 18, 25, 22, 13, 15]
+      [6, 16, 22, 22, 19, 15]
     )
   )
 
@@ -524,7 +552,7 @@ export function buildStructuredExamDocx(
             keepLines: true,
             spacing: { before: 160, after: 80, line: 300 },
             children: [
-              new TextRun({ text: `${qNum}. ${q.enunciado}`, font: FONT_NAME, size: 22, bold: true, color: PALETTE.black }),
+              new TextRun({ text: `${qNum}. ${q.enunciado}${ptsSuffix(q, ex.tipo_evaluacion)}`, font: FONT_NAME, size: 22, bold: true, color: PALETTE.black }),
             ],
           })
         )
@@ -556,7 +584,7 @@ export function buildStructuredExamDocx(
             tabStops: [{ type: TabStopType.RIGHT, position: USABLE_DXA }],
             spacing: { before: 160, after: 60, line: 300 },
             children: [
-              new TextRun({ text: `${qNum}. ${q.enunciado}`, font: FONT_NAME, size: 22, bold: true, color: PALETTE.black }),
+              new TextRun({ text: `${qNum}. ${q.enunciado}${ptsSuffix(q, ex.tipo_evaluacion)}`, font: FONT_NAME, size: 22, bold: true, color: PALETTE.black }),
               new TextRun({ text: '\t[  ] V   [  ] F', font: FONT_NAME, size: 21, bold: true, color: PALETTE.navy }),
             ],
           })
@@ -582,7 +610,7 @@ export function buildStructuredExamDocx(
             keepLines: true,
             spacing: { before: 160, after: 100, line: 300 },
             children: [
-              new TextRun({ text: `${qNum}. ${q.consigna}`, font: FONT_NAME, size: 22, bold: true, color: PALETTE.black }),
+              new TextRun({ text: `${qNum}. ${q.consigna}${ptsSuffix(q, ex.tipo_evaluacion)}`, font: FONT_NAME, size: 22, bold: true, color: PALETTE.black }),
             ],
           })
         )
@@ -603,7 +631,7 @@ export function buildStructuredExamDocx(
             keepLines: true,
             spacing: { before: 160, after: 80, line: 300 },
             children: [
-              new TextRun({ text: `${qNum}. ${q.enunciado}`, font: FONT_NAME, size: 22, bold: true, color: PALETTE.black }),
+              new TextRun({ text: `${qNum}. ${q.enunciado}${ptsSuffix(q, ex.tipo_evaluacion)}`, font: FONT_NAME, size: 22, bold: true, color: PALETTE.black }),
             ],
           })
         )
@@ -626,11 +654,11 @@ export function buildStructuredExamDocx(
   children.push(makeDocxSectionTitle('CLAVE DE RESPUESTAS – USO DOCENTE', true))
   children.push(
     makeDocxTable(
-      ['N.°', 'Respuesta correcta', 'Fundamentación científica', 'Criterio de evaluación'],
+      ['N.°', 'Respuesta correcta', 'Fundamentación y procedimiento', 'Criterio de evaluación'],
       exam.clave_respuestas.map((k, idx) => [
         String(k.numero ?? idx + 1),
         k.respuesta_correcta,
-        k.fundamentacion_cientifica,
+        keyDetail(k),
         k.criterio_evaluacion,
       ]),
       [8, 22, 40, 30]
@@ -734,6 +762,7 @@ export function buildStructuredExamPdf(
   exam: StructuredExamV2,
   meta: { schoolName?: string; teacherName?: string; year?: string } = {}
 ): void {
+  patchPdfSafeText(pdf)
   const margin = 20 // 2 cm en todos los lados
   const usableW = 170 // 210 - 20 - 20
   const maxY = 277 // 297 - 20
@@ -845,16 +874,16 @@ export function buildStructuredExamPdf(
 
   drawSectionTitle('2. Matriz de especificaciones')
   drawTable(
-    ['N.°', 'Capacidad', 'Desempeño precisado', 'Indicador', 'Dificultad', 'Evidencia'],
+    ['N.°', 'Capacidad', 'Desempeño precisado', 'Indicador', 'Dificultad / Nivel', 'Evidencia'],
     exam.matriz_especificaciones.filas.map((f, idx) => [
       String(f.numero ?? idx + 1),
       f.capacidad,
       f.desempeno_precisado,
       f.indicador,
-      f.dificultad,
+      levelLabel(f),
       f.evidencia,
     ]),
-    [7, 18, 25, 22, 13, 15]
+    [6, 16, 22, 22, 19, 15]
   )
 
   // ── BLOQUE 2: EXAMEN DEL ESTUDIANTE ──
@@ -975,7 +1004,7 @@ export function buildStructuredExamPdf(
       pdf.setTextColor(...RGB.black)
 
       if (q.tipo === 'opcion_multiple') {
-        const qLines = pdf.splitTextToSize(`${qNum}. ${q.enunciado}`, usableW)
+        const qLines = pdf.splitTextToSize(`${qNum}. ${q.enunciado}${ptsSuffix(q, ex.tipo_evaluacion)}`, usableW)
         const optLists = q.opciones.map((o, oi) => pdf.splitTextToSize(`${String.fromCharCode(97 + oi)}) ${o}`, usableW - 6))
         const totalH = qLines.length * lhQ + optLists.reduce((s, a) => s + a.length * lhQ + 1, 0) + 5
         ensureSpace(totalH)
@@ -988,7 +1017,7 @@ export function buildStructuredExamPdf(
         }
         y += 3
       } else if (q.tipo === 'verdadero_falso') {
-        const qLines = pdf.splitTextToSize(`${qNum}. ${q.enunciado}`, usableW - 24)
+        const qLines = pdf.splitTextToSize(`${qNum}. ${q.enunciado}${ptsSuffix(q, ex.tipo_evaluacion)}`, usableW - 24)
         const lCount = Math.max(2, q.lineas_justificacion || 2)
         ensureSpace(qLines.length * lhQ + lCount * 7 + 5)
         pdf.text(qLines, margin, y + 4)
@@ -1009,7 +1038,7 @@ export function buildStructuredExamPdf(
         }
         y += 3
       } else if (q.tipo === 'relacionar') {
-        const qLines = pdf.splitTextToSize(`${qNum}. ${q.consigna}`, usableW)
+        const qLines = pdf.splitTextToSize(`${qNum}. ${q.consigna}${ptsSuffix(q, ex.tipo_evaluacion)}`, usableW)
         ensureSpace(qLines.length * lhQ + 16 + q.columna_izquierda.length * 8)
         pdf.text(qLines, margin, y + 4)
         y += qLines.length * lhQ + 2
@@ -1021,7 +1050,7 @@ export function buildStructuredExamPdf(
         drawTable(['Columna A', 'Rpta.', 'Columna B'], rows, [42, 12, 46])
       } else {
         const lCount = Math.min(6, Math.max(4, q.lineas_respuesta || 4))
-        const qLines = pdf.splitTextToSize(`${qNum}. ${q.enunciado}`, usableW)
+        const qLines = pdf.splitTextToSize(`${qNum}. ${q.enunciado}${ptsSuffix(q, ex.tipo_evaluacion)}`, usableW)
         ensureSpace(qLines.length * lhQ + lCount * 7.5 + 5)
         pdf.text(qLines, margin, y + 4)
         y += qLines.length * lhQ + 2
@@ -1040,11 +1069,11 @@ export function buildStructuredExamPdf(
   newPage()
   drawSectionTitle('CLAVE DE RESPUESTAS – USO DOCENTE')
   drawTable(
-    ['N.°', 'Respuesta correcta', 'Fundamentación científica', 'Criterio de evaluación'],
+    ['N.°', 'Respuesta correcta', 'Fundamentación y procedimiento', 'Criterio de evaluación'],
     exam.clave_respuestas.map((k, idx) => [
       String(k.numero ?? idx + 1),
       k.respuesta_correcta,
-      k.fundamentacion_cientifica,
+      keyDetail(k),
       k.criterio_evaluacion,
     ]),
     [8, 22, 40, 30]
@@ -1109,12 +1138,12 @@ export function structuredExamToPreviewMarkdown(exam: StructuredExamV2): string 
 
   lines.push('---')
   lines.push('## 1. MATRIZ DE ESPECIFICACIONES (USO DOCENTE)')
-  lines.push('| N.° | Capacidad | Desempeño precisado | Indicador | Dificultad | Evidencia |')
+  lines.push('| N.° | Capacidad | Desempeño precisado | Indicador | Dificultad / Nivel | Evidencia |')
   lines.push('|:---:|---|---|---|:---:|---|')
   m.filas.forEach((f, idx) => {
     const n = f.numero ?? idx + 1
     lines.push(
-      `| ${n} | ${f.capacidad} | ${f.desempeno_precisado} | ${f.indicador} | ${f.dificultad} | ${f.evidencia} |`
+      `| ${n} | ${f.capacidad} | ${f.desempeno_precisado} | ${f.indicador} | ${levelLabel(f)} | ${f.evidencia} |`
     )
   })
   lines.push('')
@@ -1190,7 +1219,7 @@ export function structuredExamToPreviewMarkdown(exam: StructuredExamV2): string 
   lines.push('|:---:|:---:|---|---|')
   exam.clave_respuestas.forEach((k, idx) => {
     const n = k.numero ?? idx + 1
-    lines.push(`| ${n} | **${k.respuesta_correcta}** | ${k.fundamentacion_cientifica} | ${k.criterio_evaluacion} |`)
+    lines.push(`| ${n} | **${k.respuesta_correcta}** | ${keyDetail(k).replace(/\n/g, '<br>')} | ${k.criterio_evaluacion} |`)
   })
   lines.push('')
 

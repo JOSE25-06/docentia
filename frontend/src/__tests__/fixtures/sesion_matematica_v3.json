@@ -1,0 +1,229 @@
+{
+  "nivel": "Secundaria",
+  "datos_informativos": {
+    "titulo": "¿Qué oferta conviene más? Comparamos precios con razones y proporciones",
+    "area": "Matemática",
+    "grado_seccion": "2.° de Secundaria",
+    "duracion_total_min": 90
+  },
+  "proposito_aprendizaje": {
+    "competencia_cneb": "Resuelve problemas de cantidad",
+    "capacidades": [
+      "Traduce cantidades a expresiones numéricas",
+      "Comunica su comprensión sobre los números y las operaciones",
+      "Usa estrategias y procedimientos de estimación y cálculo",
+      "Argumenta afirmaciones sobre las relaciones numéricas y las operaciones"
+    ],
+    "desempeno_oficial_cneb": "Establece relaciones entre datos y una o más acciones de comparar e igualar cantidades o trabajar con tasas y precios, y las transforma en expresiones numéricas (modelo) que incluyen operaciones con razones y proporciones.",
+    "desempeno_precisado": "Compara dos ofertas de productos calculando el precio por unidad (razón unitaria) y justifica con operaciones cuál conviene más a una familia.",
+    "criterios_evaluacion": [
+      "Calcula correctamente la razón unitaria (precio por kilogramo o por unidad) en cada oferta.",
+      "Plantea una proporción directa para hallar el costo de una cantidad dada.",
+      "Justifica con evidencia numérica la oferta que más conviene."
+    ],
+    "evidencia_aprendizaje": "Ficha de trabajo resuelta con procedimientos y una conclusión escrita que recomienda la mejor oferta.",
+    "enfoque_transversal": "Enfoque de orientación al bien común — Solidaridad: los estudiantes comparten estrategias para ahorrar en la economía familiar.",
+    "valor_actitud": "Responsabilidad en el uso del dinero familiar",
+    "campo_tematico": "Razón unitaria, proporción directa y regla de tres simple",
+    "instrumento_evaluacion": "Lista de cotejo y rúbrica analítica"
+  },
+  "situacion_significativa": "Doña Rosa vende abarrotes en el mercado de Santa Anita (Lima). Esta semana publicó dos ofertas de arroz: 3 kg por S/ 12,60 en el puesto A y 5 kg por S/ 20,00 en el puesto B. La familia de Camila, estudiante de 2.° de secundaria, consume cerca de 15 kg de arroz al mes y su mamá quiere ahorrar en la compra, pero no sabe cuál oferta le conviene más porque las cantidades son distintas. Camila recordó que en clase se habló de razones, pero no sabe cómo usarlas en la vida real. Además, en el mercado hay una tercera oferta: 8 kg por S/ 33,60 en el puesto C. ¿Cómo puede Camila ayudar a su familia a decidir con argumentos matemáticos y no solo con intuición?",
+  "preguntas_retadoras": [
+    "¿Cómo podemos comparar ofertas que tienen cantidades distintas de producto?",
+    "¿Cuánto dinero ahorraría la familia de Camila en un mes si elige la mejor oferta?",
+    "¿Qué operación nos permite hallar el precio de 1 kg en cada puesto?"
+  ],
+  "competencias_transversales": [
+    { "competencia": "Gestiona su aprendizaje de manera autónoma", "capacidad": "Monitorea y ajusta su desempeño durante el proceso de aprendizaje", "criterio": "Revisa sus procedimientos y corrige errores usando la lista de verificación." }
+  ],
+  "materiales": {
+    "docente": ["Papelógrafo con el afiche de las 3 ofertas", "Plumones y cinta adhesiva", "Calculadora básica (demostración)", "Copias de la ficha de trabajo"],
+    "estudiante": ["Cuaderno de Matemática", "Calculadora o ábaco (opcional)", "Lapicero y lápiz", "Ficha de trabajo impresa"]
+  },
+  "secuencia_didactica": {
+    "inicio": {
+      "duracion_min": 14,
+      "procesos_pedagogicos": ["Motivación", "Saberes previos", "Conflicto cognitivo", "Propósito y criterios"],
+      "pasos": [
+        {
+          "titulo": "Motivación con el afiche del mercado",
+          "minutos": 5,
+          "docente": "Saluda, pega en la pizarra el afiche: «Puesto A: Arroz 3 kg por S/ 12,60 — Puesto B: Arroz 5 kg por S/ 20,00». Lee la situación significativa de Doña Rosa y Camila y pregunta: «¿Cuál oferta conviene más si mi familia consume 15 kg al mes? ¿Cómo lo comprobamos sin adivinar?». Anota en un papelógrafo las 2 primeras hipótesis.",
+          "estudiantes": "En parejas calculan mentalmente cuánto costaría 1 kg en cada puesto, escriben su hipótesis en el cuaderno y la comparten con otra pareja durante 1 minuto.",
+          "preguntas_guia": ["¿Qué dato necesitamos para comparar ofertas con cantidades distintas?"],
+          "producto": "Hipótesis escrita en el cuaderno"
+        },
+        {
+          "titulo": "Saberes previos",
+          "minutos": 4,
+          "docente": "Escribe en la pizarra «3 kg → S/ 12,60» y pregunta: «Si 3 kg cuestan S/ 12,60, ¿cuánto cuesta 1 kg? ¿Qué operación hicieron?». Repite con «2 cuadernos por S/ 7» para activar la idea de precio por unidad.",
+          "estudiantes": "Responden oralmente y explican la división que usaron; corrigen a sus compañeros si el resultado no es correcto.",
+          "preguntas_guia": ["¿Qué significa dividir el precio total entre la cantidad?", "¿Cuándo dos cantidades son proporcionales?"]
+        },
+        {
+          "titulo": "Conflicto cognitivo y propósito",
+          "minutos": 5,
+          "docente": "Muestra la tercera oferta (Puesto C: 8 kg por S/ 33,60) y plantea: «El puesto C tiene la bolsa más grande. ¿Entonces es la más barata?». Declara el propósito: «Hoy compararemos ofertas usando la razón unitaria y justificaremos nuestra elección». Presenta los 3 criterios de evaluación en un cartel.",
+          "estudiantes": "Discuten en voz alta si «más cantidad» significa «más barato», plantean que hace falta calcular el precio de 1 kg y leen los criterios de evaluación.",
+          "preguntas_guia": ["¿Por qué no basta mirar el precio total?"]
+        }
+      ],
+      "recursos": ["Afiche con las 3 ofertas", "Cartel de criterios de evaluación"]
+    },
+    "desarrollo": {
+      "duracion_min": 62,
+      "procesos_pedagogicos": ["Familiarización con el problema", "Búsqueda y ejecución de estrategias", "Socialización de representaciones", "Reflexión y formalización", "Planteamiento de otros problemas"],
+      "pasos": [
+        {
+          "titulo": "Familiarización con el problema",
+          "minutos": 8,
+          "docente": "Entrega la ficha y pide leer el problema 1 en silencio. Pregunta: «¿Qué datos tenemos? ¿Qué nos piden? ¿Qué unidades usamos: kilogramos y soles?». Anota en la pizarra una tabla con las columnas Puesto | Cantidad (kg) | Precio (S/) | Precio por 1 kg.",
+          "estudiantes": "Subrayan los datos, escriben con sus palabras qué se pide y completan las dos primeras columnas de la tabla en su ficha.",
+          "preguntas_guia": ["¿Qué nos piden averiguar exactamente?", "¿Qué dato falta en la tabla?"]
+        },
+        {
+          "titulo": "Modelado del docente: razón unitaria",
+          "minutos": 12,
+          "docente": "Resuelve en la pizarra el puesto A paso a paso: «Razón = precio ÷ cantidad = 12,60 ÷ 3 = 4,20, es decir S/ 4,20 por kg». Muestra la proporción 3/12,60 = 1/x y cómo despejar x. Luego pregunta: «¿Cómo hallo el costo de 15 kg con este precio?» y resuelve 15 × 4,20 = 63 con la regla de tres simple.",
+          "estudiantes": "Copian el modelo en su cuaderno, verifican cada operación con su calculadora y formulan una duda por pareja.",
+          "preguntas_guia": ["¿Por qué el resultado se expresa en soles por kilogramo?", "¿Qué pasaría si multiplicáramos en lugar de dividir?"]
+        },
+        {
+          "titulo": "Práctica guiada en parejas",
+          "minutos": 16,
+          "docente": "Pide resolver los puestos B y C con el mismo procedimiento y recorre los grupos con preguntas de andamiaje: «¿Qué dividiste entre qué? ¿Qué unidad tiene tu resultado?». Retroalimenta con la frase: «Tu cálculo es correcto; ahora explica por qué ese resultado importa para la decisión».",
+          "estudiantes": "Resuelven los puestos B (20,00 ÷ 5 = 4,00) y C (33,60 ÷ 8 = 4,20), completan la tabla y escriben qué oferta conviene y por qué.",
+          "preguntas_guia": ["¿Cuál es el menor precio por kilogramo?", "¿Los puestos A y C son iguales? ¿Qué observas?"],
+          "producto": "Tabla completada con la razón unitaria de los tres puestos"
+        },
+        {
+          "titulo": "Socialización de representaciones",
+          "minutos": 10,
+          "docente": "Selecciona dos equipos con procedimientos distintos (división directa y proporción) y los invita a exponer en 2 minutos cada uno. Pide a la clase comparar: «¿Llegaron al mismo resultado? ¿Cuál procedimiento fue más rápido?».",
+          "estudiantes": "Exponen y escuchan con respeto, hacen una pregunta a los expositores y corrigen su ficha si encuentran errores.",
+          "preguntas_guia": ["¿Qué ventaja tiene calcular primero el precio de 1 kg?"]
+        },
+        {
+          "titulo": "Reflexión y formalización",
+          "minutos": 8,
+          "docente": "Sistematiza en la pizarra: «Razón unitaria = precio total ÷ cantidad. Dos ofertas se comparan por su razón unitaria; la menor es la más conveniente». Escribe la definición de proporción directa con un ejemplo y pide parafrasearla.",
+          "estudiantes": "Copian la síntesis, la parafrasean con sus palabras y escriben un ejemplo propio con precios de su barrio.",
+          "preguntas_guia": ["¿En qué situaciones de tu vida compararías precios así?"]
+        },
+        {
+          "titulo": "Planteamiento de otros problemas",
+          "minutos": 8,
+          "docente": "Entrega el reto final: «Una bolsa de 2 kg de azúcar cuesta S/ 9,80 y otra de 5 kg cuesta S/ 23,50. ¿Cuál conviene? ¿Cuánto ahorran en 20 kg?». Monitorea y recoge evidencias con la lista de cotejo.",
+          "estudiantes": "Resuelven individualmente el reto y escriben una conclusión de dos líneas recomendando la oferta con evidencia numérica.",
+          "preguntas_guia": ["¿Cuánto ahorras en 20 kg si eliges la mejor oferta?"],
+          "producto": "Reto final resuelto con conclusión escrita"
+        }
+      ],
+      "recursos": ["Ficha de trabajo", "Tabla de precios en la pizarra", "Calculadora"]
+    },
+    "cierre": {
+      "duracion_min": 14,
+      "procesos_pedagogicos": ["Metacognición", "Evaluación", "Transferencia"],
+      "pasos": [
+        {
+          "titulo": "Metacognición",
+          "minutos": 7,
+          "docente": "Plantea en la pizarra tres preguntas: «¿Qué aprendimos hoy? ¿Cómo lo aprendimos? ¿Qué dificultad tuvimos y cómo la superamos?». Da dos minutos de escritura y escucha tres respuestas voluntarias.",
+          "estudiantes": "Responden por escrito en su cuaderno y comparten oralmente la estrategia que más les ayudó.",
+          "preguntas_guia": ["¿Para qué nos sirve comparar precios en la vida diaria?"]
+        },
+        {
+          "titulo": "Evaluación rápida y transferencia",
+          "minutos": 7,
+          "docente": "Pide completar la autoevaluación de la ficha y propone la tarea: «Visita una tienda de tu barrio, elige un producto con dos presentaciones y compara su razón unitaria». Recoge la ficha como evidencia.",
+          "estudiantes": "Marcan su nivel de logro, entregan la ficha y anotan la tarea en su agenda.",
+          "preguntas_guia": ["¿Qué criterio de evaluación te falta mejorar?"]
+        }
+      ],
+      "recursos": ["Autoevaluación de la ficha"]
+    }
+  },
+  "ficha_estudiante": {
+    "titulo": "Comparamos ofertas del mercado",
+    "proposito": "Comparar ofertas con la razón unitaria y justificar cuál conviene más.",
+    "marco_conceptual": "La razón unitaria indica cuánto cuesta 1 unidad (1 kg, 1 litro, 1 cuaderno). Se calcula dividiendo el precio total entre la cantidad. Si dos productos son iguales, conviene el que tiene menor razón unitaria.",
+    "ejemplo_resuelto": "Problema: 4 cuadernos cuestan S/ 18. ¿Cuánto cuesta 1 cuaderno?\nPaso 1: Identifico datos: cantidad = 4, precio = S/ 18.\nPaso 2: Razón unitaria = 18 ÷ 4 = 4,50.\nRespuesta: cada cuaderno cuesta S/ 4,50.",
+    "actividades": [
+      {
+        "titulo": "Actividad 1 — Exploro: precio de 1 kg",
+        "tipo": "ejercicios",
+        "consigna": "Completa la tabla calculando el precio de 1 kg en cada puesto.",
+        "items": [
+          "Puesto A: 3 kg por S/ 12,60 → S/ ______ por kg",
+          "Puesto B: 5 kg por S/ 20,00 → S/ ______ por kg",
+          "Puesto C: 8 kg por S/ 33,60 → S/ ______ por kg"
+        ],
+        "clave_docente": ["S/ 4,20 por kg", "S/ 4,00 por kg", "S/ 4,20 por kg"]
+      },
+      {
+        "titulo": "Actividad 2 — Practico: ¿cuál conviene?",
+        "tipo": "ejercicios",
+        "consigna": "Resuelve y encierra la oferta más conveniente en cada caso.",
+        "items": [
+          "Aceite: 1 L por S/ 8,50 o 3 L por S/ 24,00. ¿Cuál conviene?",
+          "Cuadernos: 6 por S/ 21 o 10 por S/ 33. ¿Cuál conviene?",
+          "Si la familia de Camila compra 15 kg en el puesto B, ¿cuánto paga? ¿Cuánto ahorra frente al puesto A?"
+        ],
+        "clave_docente": ["1 L: S/ 8,50; 3 L: S/ 8,00 por L → conviene 3 L", "6: S/ 3,50 c/u; 10: S/ 3,30 c/u → conviene 10", "B: 15 × 4,00 = S/ 60; A: 15 × 4,20 = S/ 63; ahorra S/ 3"],
+        "lineas_respuesta": 2
+      },
+      {
+        "titulo": "Actividad 3 — Reto: tu propia oferta",
+        "tipo": "reto",
+        "consigna": "Inventa una oferta de un producto que se venda en tu barrio con dos presentaciones y determina cuál conviene. Muestra tu procedimiento y escribe una conclusión.",
+        "items": ["Producto y presentaciones: ____________________", "Procedimiento y conclusión: ____________________"],
+        "clave_docente": ["Respuesta abierta: verificar que calcule la razón unitaria de ambas presentaciones y concluya con evidencia numérica."],
+        "lineas_respuesta": 3
+      }
+    ],
+    "autoevaluacion": [
+      "Calculé la razón unitaria de cada oferta correctamente.",
+      "Planteé una proporción para hallar el costo total.",
+      "Justifiqué mi elección con operaciones."
+    ]
+  },
+  "lista_cotejo": [
+    { "criterio": "Calcula correctamente la razón unitaria de cada oferta." },
+    { "criterio": "Plantea una proporción directa para hallar el costo de una cantidad." },
+    { "criterio": "Justifica con evidencia numérica la oferta más conveniente." }
+  ],
+  "rubrica": [
+    {
+      "criterio": "Razón unitaria",
+      "AD": "Calcula la razón unitaria en todas las ofertas sin errores y verifica con otra estrategia.",
+      "A": "Calcula correctamente la razón unitaria en todas las ofertas.",
+      "B": "Calcula la razón unitaria en algunas ofertas o comete errores de división.",
+      "C": "No logra identificar qué operación permite hallar el precio por unidad."
+    },
+    {
+      "criterio": "Justificación de la decisión",
+      "AD": "Argumenta con operaciones y estima el ahorro mensual de la familia.",
+      "A": "Justifica con operaciones cuál oferta conviene más.",
+      "B": "Elige una oferta pero la justificación es incompleta.",
+      "C": "Elige una oferta sin evidencia numérica."
+    }
+  ],
+  "atencion_diversidad": {
+    "dua": [
+      "Representación: usar el afiche con precios y una tabla visual de apoyo; leer en voz alta el problema.",
+      "Acción y expresión: permitir resolver con calculadora, dibujo de barras o explicación oral.",
+      "Motivación: elegir productos propios de su barrio en el reto final."
+    ],
+    "apoyo": "Entregar una tabla con la fórmula «precio ÷ cantidad» y el primer cálculo resuelto; trabajar con cantidades enteras.",
+    "extension": "Calcular el ahorro anual y proponer una campaña de compra colectiva para las familias del aula."
+  },
+  "retroalimentacion": [
+    "«Tu procedimiento es correcto; ahora explica por qué el resultado te sirve para decidir.»",
+    "«Revisa las unidades: ¿tu resultado está en soles por kilogramo?»"
+  ],
+  "tarea_extension": "Visita una tienda de tu barrio, elige un producto con dos presentaciones, anota precios y cantidades, y determina cuál conviene calculando la razón unitaria.",
+  "reflexion_docente": [
+    "¿Qué evidencias muestran que los estudiantes lograron el propósito?",
+    "¿Qué ajustaría del tiempo de la práctica guiada la próxima vez?"
+  ]
+}

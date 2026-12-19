@@ -368,11 +368,72 @@ REGLAS DE FORMATO LIMPIO:
 ════════════════════════════════════════════════════════════════\n\n`;
 }
 
-export function buildOfficialExamDirective(): string {
+export interface ExamDirectiveOptions {
+  /** Número de preguntas pedido por el docente (si lo indicó). */
+  numQuestions?: number;
+  durationMin?: number;
+  /** true → calificación vigesimal sobre 20; false → por competencias (AD/A/B/C). */
+  vigesimal?: boolean;
+  areaHint?: string;
+}
+
+/** "examen de 15 preguntas", "20 ítems", "10 problemas" → 15. */
+export function detectRequestedQuestionCount(text: string): number | undefined {
+  const m = (text || '').match(/(\d{1,2})\s*(?:preguntas?|[ií]tems?|reactivos?|problemas?|ejercicios?)/i);
+  if (!m) return undefined;
+  const n = Number(m[1]);
+  return n >= 4 && n <= 40 ? n : undefined;
+}
+
+export function detectVigesimalRequest(text: string): boolean {
+  return /\b(?:sobre\s+20|vigesimal|nota\s+(?:de\s+)?0\s*(?:a|-)\s*20|calificaci[oó]n\s+num[eé]rica|puntaje\s+(?:de\s+)?20|\/\s*20)\b/i.test(text || '');
+}
+
+function examAreaRules(areaHint?: string): string {
+  const a = areaHint || '';
+  if (/matem[aá]tic|mateo|aritm|geometr|[aá]lgebra|trigonom|estad[ií]stic/i.test(a)) {
+    return `REGLAS DEL ÁREA (MATEMÁTICA):
+- Cada ítem es una SITUACIÓN con datos numéricos reales (soles, medidas, edades, distancias del contexto peruano), no un cálculo suelto. Mezcla 40% procedimientos y 60% problemas contextualizados.
+- Resuelve TÚ cada ítem antes de escribirlo y verifica que el resultado sea exacto y que SOLO una alternativa sea correcta. Los distractores deben ser los resultados de errores típicos (olvidar un paso, invertir una operación, confundir perímetro/área, error de signo, no convertir unidades).
+- En "clave_respuestas.procedimiento" escribe la resolución PASO A PASO (numerada, con operaciones) y en "errores_frecuentes" qué error produce cada distractor.
+- Usa notación Unicode legible (x², √, ×, ÷, ½, π, ≤); NUNCA LaTeX ni símbolos $...$.`;
+  }
+  if (/comunicaci|carmen|lectura|redacci|literat/i.test(a)) {
+    return `REGLAS DEL ÁREA (COMUNICACIÓN):
+- Incluye 1 o 2 textos COMPLETOS originales (150-300 palabras; narrativo, expositivo, periodístico, discontinuo o poético según el grado) dentro de "caso_lectura.texto". PROHIBIDO "lee el siguiente texto" sin incluirlo.
+- Distribuye las preguntas por nivel de comprensión: literal (≤30%), inferencial (≥40%) y crítico-valorativo (≥20%), además de ítems de gramática/ortografía/vocabulario en contexto.
+- En "clave_respuestas.fundamentacion_cientifica" cita la evidencia del texto (línea o idea) que justifica la respuesta y en "errores_frecuentes" por qué cada distractor es tentador.`;
+  }
+  if (/ciencia\s*y\s*tecnolog|diego|biolog|f[ií]sica|qu[ií]mic|indaga/i.test(a)) {
+    return `REGLAS DEL ÁREA (CIENCIA Y TECNOLOGÍA):
+- Presenta situaciones auténticas con datos: resultados de un experimento (tabla en texto), un fenómeno local, una noticia científica. Evalúa explicación, indagación (variables, hipótesis, conclusiones) y uso del conocimiento.
+- En "caso_lectura.texto" describe el experimento/dato completo; si hace falta un esquema, descríbelo en "placeholder_imagen".
+- Evita preguntas de memoria pura; pide predecir, explicar causas, interpretar datos o proponer mejoras.`;
+  }
+  if (/ciencias\s*sociales|sociales|historia|geograf[ií]a|econom[ií]a|rosa|ciudadan/i.test(a)) {
+    return `REGLAS DEL ÁREA (CIENCIAS SOCIALES):
+- Usa fuentes: fragmento de texto histórico, dato estadístico, descripción de mapa o línea de tiempo en "caso_lectura". Evalúa causas-consecuencias, cambios y permanencias, perspectivas y argumentación con evidencias.
+- Incluye al menos 1 ítem de ordenar/relacionar eventos y 1 abierto de postura argumentada.`;
+  }
+  return `REGLAS GENERALES DE ÁREA: contextualiza cada ítem en situaciones reales del estudiante peruano, evita memorización pura y evalúa la competencia (no solo el contenido).`;
+}
+
+export function buildOfficialExamDirective(options: ExamDirectiveOptions = {}): string {
+  const dur = options.durationMin && options.durationMin >= 20 ? options.durationMin : 45;
+  const n = options.numQuestions ?? (dur >= 80 ? 20 : dur >= 60 ? 16 : 12);
+  const nAbiertas = Math.max(1, Math.round(n * 0.2));
+  const nRel = n >= 10 ? 1 : 0;
+  const nVF = Math.max(2, Math.round(n * 0.2));
+  const nOM = Math.max(3, n - nAbiertas - nRel - nVF);
+  const tipoEval = options.vigesimal ? 'vigesimal' : 'competencias';
+  const puntajeRule = options.vigesimal
+    ? `Calificación VIGESIMAL: "tipo_evaluacion": "vigesimal" y asigna "puntaje" numérico a CADA pregunta (objetivas 1 pt, V/F con justificación 1.5-2 pts, relacionar 2 pts, abiertas/problemas 3-4 pts) de modo que sumen EXACTAMENTE 20.`
+    : `Evaluación POR COMPETENCIAS (AD, A, B, C): "tipo_evaluacion": "competencias" y NO inventes puntajes /20. Si el docente pide nota vigesimal, usa "vigesimal" y puntajes que sumen 20.`;
+
   return `════════════════════════════════════════════════════════════════
 DIRECTIVA SUPREMA — EXAMEN / EVALUACIÓN OFICIAL EN JSON ESTRICTO (2 CAPAS)
 ════════════════════════════════════════════════════════════════
-El docente solicita un EXAMEN / EVALUACIÓN ESCRITA.
+El docente solicita un EXAMEN / EVALUACIÓN ESCRITA de calidad profesional (nivel banco de ítems ECE/PISA adaptado al CNEB).
 CAPACIDAD DE EXPORTACIÓN DE DOCENTIA (CRÍTICO):
 Esta plataforma procesa automáticamente tu bloque \`\`\`document { ...JSON... } \`\`\` y genera los archivos descargables reales Word (.docx) y PDF (.pdf) en 4 páginas/bloques separados.
 ⚠️ SI EL DOCENTE PIDE "ARCHIVOS DOCX Y PDF REALES" O DICE "SI ALGUNA CAPACIDAD TÉCNICA NO ESTÁ DISPONIBLE":
@@ -387,7 +448,7 @@ Responde ÚNICAMENTE con un bloque \`\`\`document que contenga un JSON válido (
     "titulo": "Matriz de Especificaciones - [Área y Bimestre]",
     "area": "[Área oficial CNEB]",
     "grado_seccion": "[Grado y Sección]",
-    "duracion_minutos": 45,
+    "duracion_minutos": ${dur},
     "competencia_cneb": "[Nombre oficial exacto de la competencia CNEB]",
     "enfoque_transversal": "[Enfoque transversal CNEB]",
     "filas": [
@@ -395,7 +456,8 @@ Responde ÚNICAMENTE con un bloque \`\`\`document que contenga un JSON válido (
         "id": "q1",
         "capacidad": "[Capacidad CNEB]",
         "desempeno_precisado": "[Desempeño precisado]",
-        "indicador": "[Indicador observable]",
+        "indicador": "[Indicador observable: el estudiante + verbo + contenido + condición]",
+        "nivel_cognitivo": "Recordar | Comprender | Aplicar | Analizar | Evaluar | Crear",
         "dificultad": "Básico | Intermedio | Avanzado",
         "evidencia": "[Evidencia]"
       }
@@ -405,11 +467,11 @@ Responde ÚNICAMENTE con un bloque \`\`\`document que contenga un JSON válido (
     "titulo": "Evaluación de [Área Curricular]: [Tema]",
     "area": "[Área oficial CNEB]",
     "grado_seccion": "[Grado y Sección]",
-    "duracion_minutos": 45,
-    "tipo_evaluacion": "competencias",
+    "duracion_minutos": ${dur},
+    "tipo_evaluacion": "${tipoEval}",
     "instrucciones": [
       "Lee con atención cada pregunta antes de responder con letra clara.",
-      "En opción múltiple, marca una sola alternativa correcta. En preguntas abiertas, fundamenta con conceptos del área."
+      "En opción múltiple, marca una sola alternativa correcta. En preguntas abiertas, muestra tu procedimiento o fundamenta con evidencias."
     ],
     "secciones": [
       {
@@ -418,7 +480,7 @@ Responde ÚNICAMENTE con un bloque \`\`\`document que contenga un JSON válido (
           {
             "id": "q1",
             "tipo": "opcion_multiple",
-            "enunciado": "[Enunciado claro sin número al inicio]",
+            "enunciado": "[Situación/pregunta clara sin número al inicio]",
             "opciones": ["Alternativa A", "Alternativa B", "Alternativa C", "Alternativa D"]
           }
         ]
@@ -426,40 +488,27 @@ Responde ÚNICAMENTE con un bloque \`\`\`document que contenga un JSON válido (
       {
         "titulo": "II. VERDADERO O FALSO CON JUSTIFICACIÓN",
         "preguntas": [
-          {
-            "id": "q5",
-            "tipo": "verdadero_falso",
-            "enunciado": "[Afirmación precisa sin paréntesis ni número al inicio]",
-            "lineas_justificacion": 2
-          }
+          { "id": "q${nOM + 1}", "tipo": "verdadero_falso", "enunciado": "[Afirmación precisa sin paréntesis ni número al inicio]", "lineas_justificacion": 2 }
         ]
       },
       {
         "titulo": "III. RELACIONA",
         "preguntas": [
           {
-            "id": "q8",
+            "id": "q${nOM + nVF + 1}",
             "tipo": "relacionar",
             "consigna": "Relaciona cada elemento con su correspondencia correcta.",
             "columna_izquierda": ["Elemento 1", "Elemento 2", "Elemento 3", "Elemento 4"],
-            "columna_derecha": ["Definición A", "Definición B", "Definición C", "Definición D"]
+            "columna_derecha": ["Correspondencia A", "Correspondencia B", "Correspondencia C", "Correspondencia D"]
           }
         ]
       },
       {
-        "titulo": "IV. ANÁLISIS DE CASO O ESQUEMA",
-        "placeholder_imagen": "Red trófica o diagrama requerido (colocar null si no requiere imagen)",
-        "caso_lectura": {
-          "titulo": "[Título breve del caso peruano o null]",
-          "texto": "[Texto completo del caso contextualizado]"
-        },
+        "titulo": "IV. ANÁLISIS DE CASO Y RESOLUCIÓN DE PROBLEMAS",
+        "placeholder_imagen": "Descripción del gráfico/esquema requerido (null si no requiere imagen)",
+        "caso_lectura": { "titulo": "[Título breve]", "texto": "[Texto, datos o situación COMPLETOS]" },
         "preguntas": [
-          {
-            "id": "q9",
-            "tipo": "abierta",
-            "enunciado": "[Pregunta analítica basada en evidencias]",
-            "lineas_respuesta": 4
-          }
+          { "id": "q${n}", "tipo": "abierta", "enunciado": "[Pregunta analítica o problema que exige procedimiento]", "lineas_respuesta": 6 }
         ]
       }
     ]
@@ -467,8 +516,11 @@ Responde ÚNICAMENTE con un bloque \`\`\`document que contenga un JSON válido (
   "clave_respuestas": [
     {
       "id": "q1",
-      "respuesta_correcta": "[Alternativa o respuesta esperada]",
-      "fundamentacion_cientifica": "[Sustento académico breve y preciso]",
+      "respuesta_correcta": "[Letra y texto de la alternativa / V o F con la justificación / respuesta modelo]",
+      "fundamentacion_cientifica": "[Por qué es correcta, con el concepto o evidencia]",
+      "procedimiento": "[Resolución paso a paso en problemas; respuesta modelo completa en abiertas]",
+      "errores_frecuentes": "[Qué error conceptual revela cada distractor]",
+      "criterios_puntaje": "[Solo abiertas: p. ej. '2 pts: plantea correctamente; 1 pt: opera; 1 pt: concluye con unidades']",
       "criterio_evaluacion": "[Criterio observable]"
     }
   ],
@@ -481,23 +533,33 @@ Responde ÚNICAMENTE con un bloque \`\`\`document que contenga un JSON válido (
       { "nivel": "C", "titulo": "En inicio", "descriptor": "[Descriptor]" }
     ],
     "rubrica": [
-      {
-        "criterio": "[Criterio observable]",
-        "AD": "[Nivel AD]",
-        "A": "[Nivel A]",
-        "B": "[Nivel B]",
-        "C": "[Nivel C]"
-      }
+      { "criterio": "[Criterio observable]", "AD": "[Nivel AD]", "A": "[Nivel A]", "B": "[Nivel B]", "C": "[Nivel C]" }
     ]
   }
 }
 \`\`\`
 
 ⛔ REGLAS ESTRICTAS DEL JSON:
-1. Incluye entre 10 y 12 preguntas completas (IDs \`"q1"\` hasta \`"q12"\`). Cada \`id\` DEBE aparecer exactamente igual en \`matriz_especificaciones.filas\`, \`examen_estudiante.secciones[*].preguntas\` y \`clave_respuestas\`.
-2. Si el docente pide evaluación por competencias (MINEDU: AD, A, B, C), usa \`"tipo_evaluacion": "competencias"\` y NO inventes puntajes /20. Si pide calificación vigesimal sobre 20, usa \`"tipo_evaluacion": "vigesimal"\` y asigna \`"puntaje"\` numérico a cada pregunta para que sumen 20 exactos.
+1. CANTIDAD: ${options.numQuestions ? `el docente pidió EXACTAMENTE ${n} preguntas.` : `incluye ${n} preguntas.`} Distribución sugerida: ${nOM} de opción múltiple, ${nVF} de verdadero/falso con justificación, ${nRel} de relacionar y ${nAbiertas} abiertas o de resolución de problemas (IDs correlativos \`"q1"\` a \`"q${n}"\`). Cada \`id\` DEBE aparecer exactamente igual en \`matriz_especificaciones.filas\`, \`examen_estudiante.secciones[*].preguntas\` y \`clave_respuestas\`.
+2. ${puntajeRule}
 3. NO incluyas números (\`1.\`, \`2.\`) ni letras (\`a)\`, \`b)\`) al inicio de \`enunciado\`, \`opciones\`, \`columna_izquierda\` ni \`columna_derecha\`: el motor documental los numera automáticamente.
 4. NO generes \`<svg>\`, HTML, URLs de imágenes ni texto conversacional. Si una sección requiere gráfico/imagen, coloca únicamente una descripción breve en \`"placeholder_imagen"\` (de lo contrario \`null\`).
+
+★ ESTÁNDAR DE CALIDAD PSICOMÉTRICA (se audita automáticamente; si falla se te pedirá rehacer):
+A. TAXONOMÍA: ≤ 30% de ítems de Recordar/Comprender; ≥ 40% de Aplicar/Analizar; ≥ 15% de Evaluar/Crear. Rellena "nivel_cognitivo" en CADA fila de la matriz y reparte la dificultad: ~30% Básico, ~50% Intermedio, ~20% Avanzado (ordena cada sección de lo más fácil a lo más difícil).
+B. ÍTEMS CONTEXTUALIZADOS: el enunciado plantea una situación real (cotidiana, local o científica) y una pregunta única y clara. Nada de "¿Cuál de las siguientes es verdadera?" sin contexto. Vocabulario del grado.
+C. DISTRACTORES DE CALIDAD: 4 alternativas (3 para 1.° a 3.° de primaria), UNA sola correcta, longitud y estructura similares, sin pistas gramaticales, SIN "todas/ninguna de las anteriores" ni "A y B". Cada distractor corresponde a un error frecuente real del estudiante (documéntalo en "errores_frecuentes"). No pongas siempre la correcta en la misma posición (el sistema la balancea).
+D. VERDADERO/FALSO: afirmaciones inequívocas, no triviales ni con negaciones dobles; la justificación debe pedir el porqué.
+E. PREGUNTAS ABIERTAS Y PROBLEMAS: la consigna indica qué se espera ("explica con dos argumentos", "muestra tu procedimiento"); en la clave incluye "procedimiento" (respuesta modelo completa) y "criterios_puntaje" para calificar con puntaje parcial. Añade la fila correspondiente en la rúbrica.
+F. CLAVE DOCENTE COMPLETA: cada ítem con "respuesta_correcta" (letra + texto), "fundamentacion_cientifica" real (no repitas el enunciado) y, en problemas, "procedimiento" paso a paso. Resuelve TÚ cada ítem antes de escribirlo y verifica que la clave sea correcta.
+G. RÚBRICA: 3 a 5 criterios con descriptores DISTINTOS y observables en los 4 niveles (no solo cambiar un adverbio). Sin placeholders, sin emojis.
+
+${examAreaRules(options.areaHint)}
 ════════════════════════════════════════════════════════════════\n\n`;
 }
 
+/** Mensaje de reintento con feedback específico para exámenes. */
+export function buildExamRetryFeedback(issues: string[]): string {
+  const list = issues.slice(0, 12).map((i, n) => `${n + 1}. ${i}`).join('\n');
+  return `Tu examen JSON NO cumple el estándar de calidad de Docentia. Corrige TODO lo siguiente y devuelve el examen COMPLETO (mismo tema, mismo esquema) dentro de un único bloque \`\`\`document:\n${list}`;
+}

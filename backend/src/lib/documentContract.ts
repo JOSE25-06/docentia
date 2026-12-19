@@ -155,14 +155,23 @@ export function validateExamScoresAndKeys(content: string): ExamValidationResult
 /**
  * Normaliza y repara deterministicamente el texto de salida para Word / PDF
  */
-export function validateAndNormalizeDocumentOutput(raw: string): DocumentContractReport {
+export interface DocumentOutputOptions {
+  expectedMinutes?: number;
+  expectedQuestions?: number;
+  vigesimal?: boolean;
+}
+
+export function validateAndNormalizeDocumentOutput(raw: string, options: DocumentOutputOptions = {}): DocumentContractReport {
   const fixes: string[] = [];
   let content = raw || '';
 
   // 0. Fast-path para Examen Estructurado JSON V2 (Capa 1)
   const structuredJson = extractStructuredExamJson(content);
   if (structuredJson) {
-    const v2Report = validateAndNormalizeStructuredExamV2(structuredJson);
+    const v2Report = validateAndNormalizeStructuredExamV2(structuredJson, {
+      expectedQuestions: options.expectedQuestions,
+      vigesimalTotal: options.vigesimal ? 20 : undefined,
+    });
     if (v2Report.normalized) {
       const normalizedJson = JSON.stringify(v2Report.normalized, null, 2);
       const cleanOutput = `\`\`\`document\n${normalizedJson}\n\`\`\``;
@@ -186,7 +195,7 @@ export function validateAndNormalizeDocumentOutput(raw: string): DocumentContrac
   // 0b. Fast-path para Sesión de Aprendizaje JSON V2
   const structuredSession = extractStructuredSessionJson(content);
   if (structuredSession) {
-    const sReport = validateAndNormalizeStructuredSessionV2(structuredSession);
+    const sReport = validateAndNormalizeStructuredSessionV2(structuredSession, { expectedMinutes: options.expectedMinutes });
     if (sReport.normalized) {
       const normalizedJson = JSON.stringify(sReport.normalized, null, 2);
       const cleanOutput = `\`\`\`document\n${normalizedJson}\n\`\`\``;
